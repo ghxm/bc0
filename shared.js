@@ -11,6 +11,8 @@ const SAVER_FARES = FARES.filter((fare) => !fare.reference);
 // Everything kept in local storage, with the value each entry starts with.
 const STORED = {
   watches: [], queue: [], nextCycleAt: 0, pausedUntil: 0, pauseReason: '', intervalMinutes: 210, refresh: null,
+  // True from a notification until the popup is opened.
+  unread: false,
 };
 
 const ALERT_HINT = 'You are notified when the cheapest saver fare is under this price. Leave empty for no alert.';
@@ -25,6 +27,12 @@ function cheapestSaver(reading) {
 }
 
 const isPast = (watch) => new Date(watch.dep).getTime() <= Date.now();
+
+// Shows the bell in the toolbar while a notification is unread, the arrow otherwise.
+function showToolbarIcon(unread) {
+  const kind = unread ? 'bell' : 'arrow';
+  return chrome.action.setIcon({ path: { 16: `icons/${kind}-16.png`, 32: `icons/${kind}-32.png`, 48: `icons/${kind}-48.png` } });
+}
 
 const connectionKey = (c) => [c.klasse, c.dep, c.arr, c.trains.join('+')].join('|');
 

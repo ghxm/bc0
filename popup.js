@@ -515,4 +515,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local') render();
 });
 editButton.append(icon('pen'));
+// Opening the popup marks notifications as read.
+showToolbarIcon(false);
+chrome.storage.local.set({ unread: false });
 render();

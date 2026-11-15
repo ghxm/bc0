@@ -167,8 +167,11 @@ async function runCheck(watch) {
   return runInOwnTab(await openOwnTab(), watch);
 }
 
+// Sends a notification and marks it unread, which shows the bell in the toolbar.
 function notify(id, title, message) {
-  chrome.notifications.create(id, { type: 'basic', iconUrl: 'icon.png', title, message });
+  chrome.notifications.create(id, { type: 'basic', iconUrl: 'icons/arrow-128.png', title, message });
+  showToolbarIcon(true);
+  save({ unread: true });
 }
 
 function watchTitle(watch) {
@@ -365,10 +368,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-// A progress marker left over from an interrupted refresh is cleared when the browser or the extension starts.
-const clearProgress = () => save({ refresh: null });
-chrome.runtime.onStartup.addListener(clearProgress);
-chrome.runtime.onInstalled.addListener(clearProgress);
+// When the browser or the extension starts, a progress marker left over from an interrupted refresh
+// is cleared and the toolbar icon is set again, since Chrome does not keep it.
+async function start() {
+  await save({ refresh: null });
+  showToolbarIcon((await load()).unread);
+}
+chrome.runtime.onStartup.addListener(start);
+chrome.runtime.onInstalled.addListener(start);
 
 chrome.alarms.get('tick').then((alarm) => alarm || chrome.alarms.create('tick', { periodInMinutes: 1 }));
 chrome.alarms.onAlarm.addListener(() => checking(tick));
