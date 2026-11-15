@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DB price watch</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="top">
+      <h1>DB price watch</h1>
+      <span class="actions">
+        <button id="refresh-all" type="button" class="symbol" title="Check all watches now" aria-label="Check all watches now" hidden>↻</button>
+        <button id="edit" type="button" class="symbol" aria-label="Edit the list" hidden></button>
+        <button id="toggle-all" type="button" hidden></button>
+      </span>
+    </div>
+    <div class="settings">
+      <label title="How often all watches are checked. Each round is shifted a little so the times are irregular.">Check every
+        <select id="interval">
+          <option value="60">1 hour</option>
+          <option value="120">2 hours</option>
+          <option value="210">3 to 4 hours</option>
+          <option value="360">6 hours</option>
+          <option value="720">12 hours</option>
+          <option value="1440">24 hours</option>
+        </select>
+      </label>
+      <label title="Order of the list. Custom is your own order, set by dragging.">Sort
+        <select id="sort">
+          <option value="custom">Custom</option>
+          <option value="departure">Departure</option>
+          <option value="price">Price</option>
+        </select>
+      </label>
+    </div>
+    <p id="schedule"></p>
+  </header>
+  <main id="watches"></main>
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

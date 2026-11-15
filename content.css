@@ -1,0 +1,51 @@
+/* Sits as a footer strip at the bottom edge of the connection card. */
+.dbpw-box {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: -16px 0 16px;
+  padding: 8px 16px;
+  border-top: 1px solid #e1e3e6;
+  background: #fff;
+  font-size: 13px;
+}
+
+.dbpw-box button {
+  border: 1px solid #282d37;
+  border-radius: 4px;
+  background: #fff;
+  color: #282d37;
+  padding: 4px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dbpw-box button.dbpw-primary {
+  background: #282d37;
+  color: #fff;
+}
+
+.dbpw-box input {
+  width: 80px;
+  padding: 4px 6px;
+  border: 1px solid #878c96;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.dbpw-box .dbpw-note {
+  color: #646973;
+}
+
+.dbpw-box button.dbpw-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+.dbpw-box button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
