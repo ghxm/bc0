@@ -23,8 +23,8 @@ const ICONS = {
   bell: 'M8 1.5a4 4 0 0 0-4 4v2.6L2.6 11v1h10.8v-1L12 8.1V5.5a4 4 0 0 0-4-4zM6.5 13a1.5 1.5 0 0 0 3 0z',
 };
 
-const [list, schedule, refreshAll, editButton, toggleAll, sortSelect, intervalSelect] =
-  ['watches', 'schedule', 'refresh-all', 'edit', 'toggle-all', 'sort', 'interval'].map((id) => document.getElementById(id));
+const [list, schedule, refreshAll, exportButton, editButton, toggleAll, sortSelect, intervalSelect] =
+  ['watches', 'schedule', 'refresh-all', 'export', 'edit', 'toggle-all', 'sort', 'interval'].map((id) => document.getElementById(id));
 
 const when = (t) =>
   new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -451,6 +451,31 @@ function scheduleNote({ watches, queue, nextCycleAt, pausedUntil, pauseReason, r
     'Checks run only while Chrome is running, the Mac has been awake for five minutes and is online.'];
 }
 
+// A point in time as local time with its distance from UTC, such as 2026-11-15T12:07:19+01:00.
+function localTime(t) {
+  const offset = -new Date(t).getTimezoneOffset();
+  const two = (n) => String(Math.abs(n)).padStart(2, '0');
+  const local = new Date(t + offset * 60000).toISOString().slice(0, 19);
+  return `${local}${offset < 0 ? '-' : '+'}${two(Math.trunc(offset / 60))}:${two(offset % 60)}`;
+}
+
+// The price history as CSV text: one row per check of a watch, missing fares as empty cells.
+function buildCsv(watches) {
+  const cell = (value) => {
+    const text = value == null ? '' : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  const rows = [['watch_id', 'from', 'to', 'departure', 'arrival', 'trains', 'class', 'alert_price', 'checked_at',
+    'super_sparpreis', 'sparpreis', 'flexpreis']];
+  for (const watch of watches) {
+    for (const reading of watch.readings) {
+      rows.push([watch.id, watch.from, watch.to, watch.dep, watch.arr, watch.trains.join(' + '), watch.klasse.slice(-1),
+        watch.threshold, localTime(reading.t), reading.ssp, reading.sp, reading.flex]);
+    }
+  }
+  return rows.map((row) => row.map(cell).join(',') + '\r\n').join('');
+}
+
 async function render() {
   // A redraw would remove a card being dragged or an alert price being typed.
   if (draggedId || document.activeElement.matches('.controls input')) {
@@ -464,6 +489,7 @@ async function render() {
   sortSelect.value = localStorage.getItem('sort') || 'custom';
   [schedule.textContent, schedule.title] = scheduleNote(state);
   for (const control of [refreshAll, editButton, toggleAll]) control.hidden = !watches.length;
+  exportButton.hidden = !editing || !watches.length;
   refreshAll.disabled = Boolean(state.refresh);
   editButton.classList.toggle('active', editing);
   editButton.ariaPressed = editing;
@@ -498,6 +524,12 @@ async function render() {
 refreshAll.onclick = () => {
   refreshAll.disabled = true;
   send('checkAll');
+};
+exportButton.onclick = async () => {
+  const { watches } = await chrome.storage.local.get(STORED);
+  const file = URL.createObjectURL(new Blob([buildCsv(watches)], { type: 'text/csv;charset=utf-8' }));
+  el('a', { href: file, download: `db-price-watch-${localTime(Date.now()).slice(0, 10)}.csv` }).click();
+  URL.revokeObjectURL(file);
 };
 editButton.onclick = () => {
   editing = !editing;

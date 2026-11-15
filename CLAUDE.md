@@ -22,6 +22,7 @@ Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that wa
 - `content.js` adds the Monitor buttons and sends new watches to the background. Its buttons ignore scripted clicks.
 - `background.js` checks every watch it is sent before storing it, schedules and runs checks, validates their results, stores readings and notifies.
 - `popup.*` shows the list and plot.
+- `icons/` holds the toolbar icon in two states, each as an SVG source and PNG files in 16, 32, 48 and 128 px. `arrow` is the normal icon. `bell` shows from any notification until the popup is opened (`unread` in storage, `showToolbarIcon` in `shared.js`). To render the PNG files, take a 512 px screenshot of the SVG with headless Chrome on a transparent background and scale it down with `sips -z`. The icons use no DB logo or lettering.
 - Checks run inside a bahn.de tab through `chrome.scripting.executeScript`, in the extension's isolated world. Calls from the service worker itself are refused by DB (tested 2026-11-13).
 - After code changes the extension must be reloaded. Development aid: in a bahn.de tab (Claude in Chrome, the profile listed as Browser 2), run `document.dispatchEvent(new Event('dbpw-dev-reload'))`, then reload that tab. Check syntax of all files first. Tell the user before reloading, since an open popup closes and open bahn.de tabs need a refresh. Fallback is the reload arrow at `chrome://extensions`.
 
@@ -29,11 +30,12 @@ Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that wa
 
 - `node .claude-tmp/background-test.js` runs the background part against a simulated browser. Run it after every change to `background.js` or `shared.js`.
 - `.claude-tmp/popup-test.html` shows the popup with simulated data. Serve the project folder and open it. Its header markup mirrors `popup.html` and must be kept in step.
+- CSV export: opened with `?csv`, the test page clicks "Export CSV" and writes the file it would save into the page, base64-encoded. Load it in headless Chrome with `--dump-dom`, decode it, and read the result with `.claude-tmp/csv/read-check.R` (run R with `LANG=en_US.UTF-8`, since the tool shell has no language set).
 - The real popup cannot be opened from outside. The user has to look at it.
 
 ## Rules
 
 - The extension is loaded unpacked by the user. Do not change browser settings.
-- No git repository and no commits unless the user asks.
+- Local git repository without a remote. No commits or pushes without the user's go-ahead. `tasks/` and `.claude-tmp/` are not tracked.
 - Temporary files go to `./.claude-tmp/`.
 - Stored price history is raw data. Never modify it for tests. Use a copy.
