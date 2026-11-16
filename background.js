@@ -3,7 +3,6 @@
 importScripts('shared.js');
 
 const BAHN_HOME = 'https://www.bahn.de/';
-const MAX_WATCHES = 50;
 const REFUSAL_PAUSE_MS = 24 * 60 * 60 * 1000;
 const REFUSAL_RETRY_MS = 15000;
 const REFRESH_PAUSE_MS = 4000;
@@ -167,11 +166,12 @@ async function runCheck(watch) {
   return runInOwnTab(await openOwnTab(), watch);
 }
 
-// Sends a notification and marks it unread, which shows the bell in the toolbar.
-function notify(id, title, message) {
+// Sends a notification and counts it as unread, which the toolbar badge shows.
+async function notify(id, title, message) {
   chrome.notifications.create(id, { type: 'basic', iconUrl: 'icons/arrow-128.png', title, message });
-  showToolbarIcon(true);
-  save({ unread: true });
+  const unread = Number((await load()).unread) + 1;
+  await save({ unread });
+  showUnread(unread);
 }
 
 function watchTitle(watch) {
@@ -300,15 +300,17 @@ async function tick() {
   await checkAndTidy(id);
 }
 
-// Stores a new watch and returns its id, or nothing if the watch is not accepted.
+// Stores a new watch. Returns its id, or the reason it was not stored: 'invalid', 'limit' or 'exists'.
 async function storeWatch(sent) {
   const state = await load();
   const watch = acceptWatch(sent);
-  if (!watch || state.watches.length >= MAX_WATCHES || state.watches.some((w) => w.key === watch.key)) return undefined;
+  if (!watch) return { problem: 'invalid' };
+  if (state.watches.length >= MAX_WATCHES) return { problem: 'limit' };
+  if (state.watches.some((w) => w.key === watch.key)) return { problem: 'exists' };
   const patch = { watches: [...state.watches, watch] };
   if (state.nextCycleAt < Date.now()) patch.nextCycleAt = nextRound(state.intervalMinutes);
   await save(patch);
-  return watch.id;
+  return { id: watch.id };
 }
 
 const updateWatches = (edit) => writing(async () => save({ watches: edit((await load()).watches) }));
@@ -334,9 +336,12 @@ async function checkAll() {
 
 // What the page script and the popup can ask for. Each request is answered when its job is done.
 const jobs = {
+  // Answers with the reason when the watch was not stored.
   addWatch: async (message) => {
-    const id = await writing(() => storeWatch(message.watch));
-    if (id) await checking(() => checkAndTidy(id));
+    const { id, problem } = await writing(() => storeWatch(message.watch));
+    if (problem) return { problem };
+    await checking(() => checkAndTidy(id));
+    return {};
   },
   checkNow: (message) => checking(() => checkAndTidy(message.id)),
   checkAll: () => checking(checkAll),
@@ -363,16 +368,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Development aid: reloads the extension on a signal from a bahn.de tab.
   if (message.type === 'devReload') chrome.runtime.reload();
   if (!Object.hasOwn(jobs, message.type)) return false;
-  const done = () => sendResponse();
-  jobs[message.type](message).then(done, done);
+  jobs[message.type](message).then(sendResponse, () => sendResponse());
   return true;
 });
 
 // When the browser or the extension starts, a progress marker left over from an interrupted refresh
-// is cleared and the toolbar icon is set again, since Chrome does not keep it.
+// is cleared and the badge is set again, since Chrome does not keep it.
 async function start() {
   await save({ refresh: null });
-  showToolbarIcon((await load()).unread);
+  showUnread(Number((await load()).unread));
 }
 chrome.runtime.onStartup.addListener(start);
 chrome.runtime.onInstalled.addListener(start);
@@ -380,7 +384,10 @@ chrome.runtime.onInstalled.addListener(start);
 chrome.alarms.get('tick').then((alarm) => alarm || chrome.alarms.create('tick', { periodInMinutes: 1 }));
 chrome.alarms.onAlarm.addListener(() => checking(tick));
 
+// A click opens the list at the watch the notification was about. The pause notification opens the plain list.
 chrome.notifications.onClicked.addListener((id) => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
+  const [kind, watchId] = id.split(':');
+  const anchor = ['price', 'missing'].includes(kind) ? `#watch=${watchId}` : '';
+  chrome.tabs.create({ url: chrome.runtime.getURL('popup.html' + anchor) });
   chrome.notifications.clear(id);
 });

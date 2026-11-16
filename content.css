@@ -17,7 +17,9 @@
   background: #fff;
   color: #282d37;
   padding: 4px 10px;
+  font-family: inherit;
   font-size: 13px;
+  line-height: inherit;
   cursor: pointer;
 }
 
@@ -36,6 +38,10 @@
 
 .dbpw-box .dbpw-note {
   color: #646973;
+}
+
+.dbpw-box .dbpw-error {
+  color: #d03b3b;
 }
 
 .dbpw-box button.dbpw-link {

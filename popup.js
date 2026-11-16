@@ -1,6 +1,6 @@
 // Lists the watches with current fares, stats and a price history plot.
 
-const INK = { muted: '#898781', grid: '#e1e0d9', axis: '#c3c2b7', surface: '#ffffff' };
+const INK = { muted: '#898781', label: '#52514e', grid: '#e1e0d9', axis: '#c3c2b7', surface: '#ffffff' };
 const HOUR = 3600000;
 const NOTICES = {
   not_found: 'This connection was not found at the last check.',
@@ -42,6 +42,23 @@ let draggedId = null;
 let renderWaiting = false;
 // Graphs to draw once their cards are in the page, because a canvas has no size before that.
 let plots = [];
+// A watch to open and point out, set when the list is opened from a notification.
+let target = new URLSearchParams(location.hash.slice(1)).get('watch');
+// The watch whose alert price was just saved, so its Save button reads "Saved" for a moment.
+let saved = { id: null, at: 0 };
+
+// Marks a control so that a redraw can give the focus back to its replacement.
+function focusKey(node, key) {
+  node.dataset.focus = key;
+  return node;
+}
+
+// What the price slot of a card says when there is no saver fare to show, with its tooltip.
+function missingPrice(watch) {
+  if (watch.lastOutcome === 'not_found') return ['not found', 'This connection was not found at the last check.'];
+  if (watch.readings.length) return ['no saver fare', 'No saver fare was available at the last check.'];
+  return ['not checked yet', 'No price has been read yet.'];
+}
 
 function icon(name) {
   const space = 'http://www.w3.org/2000/svg';
@@ -98,13 +115,13 @@ function drawPlot(canvas, watch, hoverIndex) {
   const bottom = g.height - g.margin.bottom;
 
   const text = (label, x, y, align, baseline) => {
-    ctx.fillStyle = INK.muted;
+    ctx.fillStyle = INK.label;
     ctx.textAlign = align;
     ctx.textBaseline = baseline;
     ctx.fillText(label, x, y);
   };
-  // A horizontal line across the plot, optionally dashed and with a label above its right end.
-  const rule = (y, color, dash = [], label = '', width = 1) => {
+  // A horizontal line across the plot, optionally dashed.
+  const rule = (y, color, dash = [], width = 1) => {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.setLineDash(dash);
@@ -113,7 +130,16 @@ function drawPlot(canvas, watch, hoverIndex) {
     ctx.lineTo(right, y);
     ctx.stroke();
     ctx.setLineDash([]);
-    text(label, right, y - 2, 'right', 'bottom');
+  };
+  // A label at the right end of a line, above or below it, on a white box so no line runs through it.
+  // It moves left when the latest price marker would sit under it.
+  const lineLabel = (label, y, below, markersY) => {
+    const top = below ? y + 2 : y - 15;
+    const end = markersY.some((m) => m + 6 > top && m - 6 < top + 13) ? right - 16 : right;
+    const width = ctx.measureText(label).width;
+    ctx.fillStyle = INK.surface;
+    ctx.fillRect(end - width - 3, top, width + 6, 13);
+    text(label, end, below ? y + 3 : y - 3, 'right', below ? 'top' : 'bottom');
   };
   const marker = (reading, fare, radius) => {
     for (const [color, r] of [[INK.surface, radius + 2], [fare.color, radius]]) {
@@ -133,8 +159,10 @@ function drawPlot(canvas, watch, hoverIndex) {
   rule(bottom, INK.axis);
   text(when(g.t0), left, bottom + 5, 'left', 'top');
   if (g.tLast - g.t0 >= HOUR) text(when(g.tLast), right, bottom + 5, 'right', 'top');
-  if (watch.threshold != null) rule(g.y(watch.threshold), INK.muted, [4, 3], 'alert price');
-  if (latestFlex(watch)) rule(g.y(latestFlex(watch)), INK.muted, [1.5, 3], 'Flexpreis', 1.5);
+  const alertY = watch.threshold != null ? g.y(watch.threshold) : null;
+  const flexY = latestFlex(watch) ? g.y(latestFlex(watch)) : null;
+  if (alertY != null) rule(alertY, INK.muted, [4, 3]);
+  if (flexY != null) rule(flexY, INK.muted, [1.5, 3], 1.5);
 
   if (hoverIndex != null) {
     ctx.strokeStyle = INK.axis;
@@ -169,6 +197,13 @@ function drawPlot(canvas, watch, hoverIndex) {
       else if (watch.readings.length <= 30 || index === watch.readings.length - 1) marker(reading, fare, 4);
     });
   }
+
+  // Labels sit above their lines. Where the two would overlap, the lower line gets its label underneath.
+  const latest = watch.readings.at(-1);
+  const latestY = SAVER_FARES.map((fare) => latest[fare.key]).filter((value) => value != null).map(g.y);
+  const close = alertY != null && flexY != null && Math.abs(alertY - flexY) < 16;
+  if (alertY != null) lineLabel('alert price', alertY, close && alertY >= flexY, latestY);
+  if (flexY != null) lineLabel('Flexpreis', flexY, close && flexY > alertY, latestY);
 }
 
 function swatch(fare) {
@@ -181,6 +216,8 @@ function swatch(fare) {
 function buildPlot(watch) {
   const tip = el('div', { className: 'tip', hidden: true });
   const canvas = el('canvas', {
+    role: 'img',
+    ariaLabel: 'Graph of the saver fares over time',
     onmousemove: (event) => {
       const g = plotGeometry(canvas, watch);
       const distance = (reading) => Math.abs(g.x(reading.t) - event.offsetX);
@@ -220,24 +257,35 @@ function buildTable(watch) {
       localStorage.setItem('showFlex', flexShown() ? 'no' : 'yes');
       render();
     };
-    return Object.assign(row, {
+    return focusKey(Object.assign(row, {
       className: flexShown() ? 'switch' : 'switch off',
       title: `Click to ${flexShown() ? 'hide' : 'show'} the Flexpreis line in the graphs`,
       tabIndex: 0,
       role: 'button',
+      ariaPressed: String(flexShown()),
       onclick: toggle,
       onkeydown: (event) => {
-        if (event.key === 'Enter' || event.key === ' ') toggle();
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        toggle();
       },
-    });
+    }), 'flex');
   });
   return el('table', {}, head, ...rows);
 }
 
-// A red bin that asks once before it deletes. The first click shows the question, the second deletes.
+// A red delete button that asks once before it deletes. The first click shows the question, the second deletes.
 // The second click only counts after half a second, so a double-click does not delete.
-function deleteButton(question, title, ids) {
+// The question goes away again on Escape, when the focus leaves the button, or after four seconds.
+function deleteButton(question, title, ids, resting = icon('bin')) {
   let armedAt = 0;
+  let timer;
+  const disarm = () => {
+    clearTimeout(timer);
+    armedAt = 0;
+    button.replaceChildren(resting);
+    button.ariaLabel = title;
+  };
   const button = el('button', {
     type: 'button',
     className: 'danger',
@@ -247,47 +295,87 @@ function deleteButton(question, title, ids) {
       if (!armedAt) {
         armedAt = Date.now();
         button.textContent = question;
+        button.ariaLabel = question;
+        timer = setTimeout(disarm, 4000);
       } else if (Date.now() - armedAt > 500) {
         send('removeWatches', { ids });
       }
     },
-  }, icon('bin'));
+    onkeydown: (event) => {
+      if (event.key === 'Escape' && armedAt) {
+        event.preventDefault();
+        disarm();
+      }
+    },
+    onblur: () => {
+      if (armedAt) disarm();
+    },
+  }, resting);
   return button;
 }
 
-const deleteWatch = (watch, question) => deleteButton(question, 'Delete this watch and its price history', [watch.id]);
+const deleteWatch = (watch) => deleteButton('Delete with history?', 'Delete this watch and its price history', [watch.id]);
 
+// Runs a redraw that was held back while the alert price field had the focus.
+function redrawIfWaiting() {
+  if (renderWaiting) render();
+}
+
+// The alert price row of an expanded card, and the note shown under it for an invalid entry.
 function buildControls(watch) {
   const past = isPast(watch);
-  const input = el('input', {
+  const checkLabel = past ? 'This connection has departed' : 'Check this connection now';
+  const note = el('p', { className: 'note', hidden: true }, 'Enter a price or leave empty.');
+  const input = focusKey(el('input', {
     type: 'text',
     inputMode: 'decimal',
     placeholder: 'none',
-    value: watch.threshold == null ? '' : String(watch.threshold).replace('.', ','),
-  });
-  return el('div', { className: 'controls' },
-    el('label', { title: ALERT_HINT }, 'Alert under ', input, ' EUR'),
-    el('button', {
-      type: 'button',
-      title: 'Save the alert price',
-      onclick: () => {
-        const threshold = parseAlertPrice(input.value);
-        if (!Number.isNaN(threshold)) send('setThreshold', { id: watch.id, threshold });
-      },
-    }, 'Save'),
+    value: watch.threshold == null ? '' : watch.threshold.toFixed(2).replace('.', ','),
+    onkeydown: (event) => {
+      if (event.key === 'Enter') saveAlert();
+    },
+  }), 'alert');
+  const justSaved = saved.id === watch.id && Date.now() - saved.at < 2000;
+  const saveButton = focusKey(el('button', {
+    type: 'button',
+    title: 'Save the alert price',
+    onclick: () => saveAlert(),
+  }, justSaved ? 'Saved' : 'Save'), 'save');
+
+  function saveAlert() {
+    const threshold = parseAlertPrice(input.value);
+    note.hidden = !Number.isNaN(threshold);
+    if (Number.isNaN(threshold)) {
+      input.focus();
+      return;
+    }
+    saved = { id: watch.id, at: Date.now() };
+    saveButton.textContent = 'Saved';
+    setTimeout(() => {
+      saveButton.textContent = 'Save';
+    }, 2000);
+    send('setThreshold', { id: watch.id, threshold });
+    redrawIfWaiting();
+  }
+
+  const row = el('div', { className: 'controls' },
+    el('label', { title: ALERT_HINT }, 'Alert under ', input, ' €'),
+    saveButton,
     el('span', { className: 'spacer' }),
-    el('button', {
+    focusKey(el('button', {
       type: 'button',
       className: 'symbol',
       disabled: past,
-      title: past ? 'This connection has departed' : 'Read the prices of this connection now',
-      ariaLabel: 'Check this connection now',
+      title: checkLabel,
+      ariaLabel: checkLabel,
       onclick: (event) => {
         event.currentTarget.disabled = true;
         send('checkNow', { id: watch.id });
+        redrawIfWaiting();
       },
-    }, '↻'),
-    deleteWatch(watch, 'Delete with history?'));
+    }, '↻'), 'check'),
+    focusKey(deleteWatch(watch), 'delete'));
+  return [row, note];
 }
 
 // Sign left of the price: the cheapest saver fare now against the first reading. A dot means unchanged.
@@ -295,10 +383,7 @@ function buildTrend(watch) {
   const prices = watch.readings.map(cheapestSaver);
   const now = prices.at(-1);
   const first = prices.find((value) => value != null);
-  if (now == null) {
-    const title = prices.length ? 'No saver fare was available at the last check.' : 'No price has been read yet.';
-    return el('span', { className: 'trend flat', title }, '•');
-  }
+  if (now == null) return '';
   const previous = prices.at(-2);
   const lastMove = previous != null && previous !== now
     ? ` At the last check it went ${now < previous ? 'down' : 'up'} by ${price(Math.abs(now - previous))}.`
@@ -314,13 +399,17 @@ function buildTrend(watch) {
 function buildDetails(watch) {
   const checked = watch.lastCheck ? `Last checked ${when(watch.lastCheck)}` : 'Not checked yet';
   const count = watch.readings.length === 1 ? '1 reading' : `${watch.readings.length} readings`;
+  // A graph is drawn only when it has a line to show.
+  const drawable = watch.readings.some((r) => SAVER_FARES.some((fare) => r[fare.key] != null)) || latestFlex(watch);
   return [
-    buildTable(watch),
-    watch.readings.some((r) => FARES.some((fare) => r[fare.key] != null)) ? buildPlot(watch) : '',
-    buildControls(watch),
+    watch.readings.length ? buildTable(watch) : '',
+    drawable ? buildPlot(watch) : '',
+    ...buildControls(watch),
     el('p', { className: 'foot' },
       el('span', {}, `${checked} · ${count}`),
-      el('a', { href: watch.url, target: '_blank', rel: 'noreferrer', title: 'Open this search on bahn.de in a new tab' }, 'Open on bahn.de')),
+      focusKey(el('a', {
+        href: watch.url, target: '_blank', rel: 'noreferrer', title: 'Open this search on bahn.de in a new tab',
+      }, 'Open on bahn.de'), 'link')),
   ];
 }
 
@@ -366,12 +455,30 @@ function enableDrag(card, handle) {
 
 // A card shows its heading with the current cheapest saver fare. Clicking the heading shows or hides the details.
 function buildCard(watch, expanded, draggable) {
-  const day = new Date(watch.dep).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const dep = new Date(watch.dep);
+  const day = dep.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    // The year is shown only when it is not the current one.
+    ...(dep.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
+  });
+  const sub = `${day}, ${watch.dep.slice(11, 16)} to ${watch.arr.slice(11, 16)} · ${watch.trains.join(', ')} · ${watch.klasse === 'KLASSE_1' ? '1st' : '2nd'} class`;
   const now = currentPrice(watch);
-  const heading = el('button', {
+  const [missing, missingTitle] = missingPrice(watch);
+  const under = watch.threshold != null && now != null && now < watch.threshold;
+  const alertNote = `Under your alert price of ${price(watch.threshold)}.`;
+  const trend = buildTrend(watch);
+  // What a screen reader says for the heading: route, price, trend, alert and the connection.
+  const spoken = [`${watch.from} to ${watch.to}`, now == null ? missing : price(now), trend && trend.title, under && alertNote, sub]
+    .filter(Boolean)
+    .map((part) => part.replace(/\.$/, ''))
+    .join('. ');
+  const heading = focusKey(el('button', {
     type: 'button',
     className: 'heading',
     title: expanded ? 'Hide details' : 'Show details',
+    ariaLabel: spoken,
     ariaExpanded: expanded,
     onclick: () => {
       const ids = expandedIds();
@@ -385,20 +492,19 @@ function buildCard(watch, expanded, draggable) {
   el('span', { className: 'title', title: `${watch.from} → ${watch.to}` },
     el('span', { className: 'station' }, watch.from), '→', el('span', { className: 'station' }, watch.to)),
   el('span', { className: 'quote' },
-    watch.threshold != null && now != null && now < watch.threshold
-      ? el('span', { className: 'bell', title: `Under your alert price of ${price(watch.threshold)}.` }, icon('bell'))
-      : '',
-    buildTrend(watch),
-    el('strong', { className: 'now', title: 'Cheapest saver fare at the last check' }, price(now))),
-  el('span', { className: 'sub' },
-    `${day}, ${watch.dep.slice(11, 16)} to ${watch.arr.slice(11, 16)} · ${watch.trains.join(', ')} · ${watch.klasse === 'KLASSE_1' ? '1st' : '2nd'} class`));
+    under ? el('span', { className: 'bell', title: alertNote }, icon('bell')) : '',
+    trend,
+    now == null
+      ? el('span', { className: 'now missing', title: missingTitle }, missing)
+      : el('strong', { className: 'now', title: 'Cheapest saver fare at the last check' }, price(now))),
+  el('span', { className: 'sub' }, sub)), 'heading');
 
   const handle = draggable
     ? el('span', { className: 'handle grip', draggable: true, title: 'Drag to reorder' }, icon('grip'))
     : el('span', { className: 'handle' });
   const notice = NOTICES[watch.lastOutcome];
   const card = el('section', { className: expanded ? 'watch' : 'watch collapsed' },
-    el('div', { className: 'head' }, handle, heading, editing ? deleteWatch(watch, 'Delete?') : ''),
+    el('div', { className: 'head' }, handle, heading, editing ? focusKey(deleteWatch(watch), 'delete-head') : ''),
     el('div', { className: 'body' }, notice ? el('p', { className: 'status' }, notice) : '', ...(expanded ? buildDetails(watch) : [])));
   card.dataset.id = watch.id;
   if (draggable) enableDrag(card, handle);
@@ -407,7 +513,7 @@ function buildCard(watch, expanded, draggable) {
 
 // Connections whose departure has passed sit in their own section, closed until clicked. They are not dragged.
 function buildPastSection(past, open, expanded) {
-  const bar = el('div', { className: 'past-bar' }, el('button', {
+  const bar = el('div', { className: 'past-bar' }, focusKey(el('button', {
     type: 'button',
     className: 'past-toggle',
     title: 'Connections that have departed. They are no longer checked.',
@@ -416,12 +522,10 @@ function buildPastSection(past, open, expanded) {
       localStorage.setItem('pastOpen', open ? 'no' : 'yes');
       render();
     },
-  }, `${open ? '▾' : '▸'} Past (${past.length})`));
+  }, icon(open ? 'open' : 'closed'), `Past (${past.length})`), 'past'));
   if (!open) return el('section', { className: 'past' }, bar);
-  const removeAll = deleteButton(`Delete ${past.length} with history?`,
-    'Delete all departed connections and their price history', past.map((watch) => watch.id));
-  removeAll.replaceChildren('Delete all past');
-  bar.append(removeAll);
+  bar.append(focusKey(deleteButton(`Delete ${past.length} with history?`,
+    'Delete all departed connections and their price history', past.map((watch) => watch.id), 'Delete all past'), 'delete-past'));
   return el('section', { className: 'past' }, bar, ...past.map((watch) => buildCard(watch, expanded.has(watch.id), false)));
 }
 
@@ -438,13 +542,15 @@ function scheduleNote({ watches, queue, nextCycleAt, pausedUntil, pauseReason, r
   const now = Date.now();
   const clock = (t) => (new Date(t).toDateString() === new Date(now).toDateString()
     ? new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-    : when(t));
-  if (!watches.length) return ['', ''];
+    : new Date(t).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
+  // Departed connections are not checked, so without upcoming ones there is no schedule to show.
+  if (!watches.some((watch) => !isPast(watch))) return ['', ''];
   if (refresh) return [`Checking ${refresh.done + 1} of ${refresh.total}`, ''];
   if (now < pausedUntil) {
-    return [`Paused until ${clock(pausedUntil)} after a refused check. Refresh to resume.`,
+    return [`Checks paused until ${clock(pausedUntil)}. bahn.de refused a check.`,
       `bahn.de refused a price check twice in a row${pauseReason ? ` (${pauseReason})` : ''}. `
-      + 'Scheduled checks are paused. A successful check ends the pause, for example with the refresh button.'];
+      + 'Scheduled checks are paused. A successful check ends the pause, for example one started with the circular arrow at the top.',
+      true];
   }
   if (queue.length) return ['Checking now', ''];
   return [`Next check ${clock(Math.max(nextCycleAt, now))}`,
@@ -487,13 +593,17 @@ async function render() {
   const { watches } = state;
   intervalSelect.value = state.intervalMinutes;
   sortSelect.value = localStorage.getItem('sort') || 'custom';
-  [schedule.textContent, schedule.title] = scheduleNote(state);
-  for (const control of [refreshAll, editButton, toggleAll]) control.hidden = !watches.length;
+  const [note, noteTitle, paused] = scheduleNote(state);
+  schedule.textContent = note;
+  schedule.title = noteTitle;
+  schedule.classList.toggle('paused', Boolean(paused));
+  for (const control of [editButton, toggleAll]) control.hidden = !watches.length;
+  refreshAll.hidden = !watches.some((watch) => !isPast(watch));
   exportButton.hidden = !editing || !watches.length;
   refreshAll.disabled = Boolean(state.refresh);
   editButton.classList.toggle('active', editing);
   editButton.ariaPressed = editing;
-  editButton.title = editing ? 'Finish editing and hide the delete buttons' : 'Edit the list: show a delete button on every card';
+  editButton.title = editing ? 'Finish editing' : 'Edit the list: show the delete buttons and the CSV export';
   if (!watches.length) {
     list.replaceChildren(el('p', { className: 'empty' }, 'No watches yet. Open a search on bahn.de and click "Monitor price" under a connection.'));
     return;
@@ -502,16 +612,25 @@ async function render() {
   const sorted = sortWatches(watches, sortSelect.value);
   const upcoming = sorted.filter((watch) => !isPast(watch));
   const past = sorted.filter(isPast);
+  // A departed watch opened from a notification opens the Past section.
+  if (target && past.some((watch) => watch.id === target)) localStorage.setItem('pastOpen', 'yes');
   const pastOpen = localStorage.getItem('pastOpen') === 'yes';
   const shown = pastOpen ? sorted : upcoming;
   const expanded = expandedIds();
   const allExpanded = shown.length > 0 && shown.every((watch) => expanded.has(watch.id));
+  toggleAll.hidden = !shown.length;
   toggleAll.textContent = allExpanded ? 'Collapse all' : 'Expand all';
   toggleAll.title = allExpanded ? 'Collapse every card' : 'Show the details of every card';
   toggleAll.onclick = () => {
     storeExpandedIds(allExpanded ? [] : shown.map((watch) => watch.id));
     render();
   };
+  // The control with the focus is found again after the redraw by its card and kind.
+  const focused = document.activeElement;
+  const focusedCard = focused.closest('.watch');
+  const refocus = list.contains(focused) && focused.dataset.focus
+    ? `${focusedCard ? `.watch[data-id="${CSS.escape(focusedCard.dataset.id)}"] ` : ''}[data-focus="${focused.dataset.focus}"]`
+    : null;
   plots = [];
   list.replaceChildren(
     ...upcoming.map((watch) => buildCard(watch, expanded.has(watch.id), true)),
@@ -519,6 +638,13 @@ async function render() {
     past.length ? buildPastSection(past, pastOpen, expanded) : '',
   );
   for (const draw of plots) draw();
+  if (refocus) list.querySelector(refocus)?.focus();
+  if (target) {
+    const card = list.querySelector(`.watch[data-id="${CSS.escape(target)}"]`);
+    card?.classList.add('target');
+    card?.scrollIntoView({ block: 'start' });
+    target = null;
+  }
 }
 
 refreshAll.onclick = () => {
@@ -540,14 +666,19 @@ sortSelect.onchange = () => {
   render();
 };
 intervalSelect.onchange = () => send('setInterval', { minutes: Number(intervalSelect.value) });
-list.addEventListener('focusout', () => {
-  if (renderWaiting) render();
+list.addEventListener('focusout', (event) => {
+  // Focus moving from the alert price field to a button of the same row: that button runs the redraw after it has acted.
+  const row = event.target.closest('.controls');
+  if (row && event.relatedTarget && row.contains(event.relatedTarget)) return;
+  redrawIfWaiting();
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local') render();
 });
 editButton.append(icon('pen'));
 // Opening the popup marks notifications as read.
-showToolbarIcon(false);
-chrome.storage.local.set({ unread: false });
+showUnread(0);
+chrome.storage.local.set({ unread: 0 });
+// A watch named in the address, from a notification click, starts expanded.
+if (target) storeExpandedIds([...expandedIds(), target]);
 render();

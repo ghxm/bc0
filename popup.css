@@ -56,6 +56,12 @@ header {
   font-size: 12px;
 }
 
+/* The pause stands out like the notices on the cards. */
+#schedule.paused {
+  color: #0b0b0b;
+  font-weight: 600;
+}
+
 /* Controls */
 
 button,
@@ -168,7 +174,10 @@ input {
   user-select: none;
 }
 
+/* The handle is easier to hit than it looks: its click area reaches 3 px past each side and 2 px above and below. */
 .grip {
+  padding: 2px 3px;
+  margin: -2px -3px;
   cursor: grab;
 }
 
@@ -244,6 +253,12 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+/* Says why there is no price, such as "not found". */
+.now.missing {
+  color: #52514e;
+  font-size: 12px;
+}
+
 .sub,
 .empty {
   margin: 2px 0 0;
@@ -258,12 +273,14 @@ input {
   white-space: nowrap;
 }
 
-.collapsed .body {
-  margin-left: 40px;
+/* An expanded card shows the full line. */
+.watch:not(.collapsed) .heading .sub {
+  white-space: normal;
 }
 
+/* Notices start under the connection name: handle, gap, arrow and gap make 40 px. */
 .status {
-  margin: 4px 0 0;
+  margin: 4px 0 0 40px;
   color: #0b0b0b;
   font-weight: 600;
 }
@@ -278,6 +295,19 @@ input {
 
 .drop-after {
   box-shadow: 0 3px 0 #0b0b0b;
+}
+
+/* The card a notification was about is outlined for a moment. */
+.target {
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  animation: target 2.5s ease-in;
+}
+
+@keyframes target {
+  from {
+    outline-color: #0b0b0b;
+  }
 }
 
 /* Details of an expanded card */
@@ -347,12 +377,9 @@ tr.switch {
   cursor: pointer;
 }
 
-tr.switch.off td {
-  color: #898781;
-}
-
+/* A hidden Flexpreis line: only the swatch fades, the prices stay readable. */
 tr.switch.off .swatch {
-  opacity: 0.4;
+  opacity: 0.25;
 }
 
 .controls {
@@ -379,6 +406,11 @@ tr.switch.off .swatch {
   white-space: nowrap;
 }
 
+.note {
+  margin: 6px 0 0;
+  color: #d03b3b;
+}
+
 /* Past connections */
 
 .past {
@@ -394,6 +426,10 @@ tr.switch.off .swatch {
 
 .past-toggle,
 .past-toggle:hover {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;

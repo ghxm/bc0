@@ -86,40 +86,55 @@ function showForm(box, c) {
   const input = el('input', { type: 'text', inputMode: 'decimal', placeholder: 'optional' });
   // Starts with the price shown for this connection, so any drop below it alerts.
   if (c.price != null) input.value = c.price.toFixed(2).replace('.', ',');
+  // The message sits first in the row, so it grows to the left and Save and Cancel keep their place.
   const note = el('span', { className: 'dbpw-note' });
+  const say = (text, error) => {
+    note.textContent = text;
+    note.classList.toggle('dbpw-error', error);
+  };
   const cancel = el('button', {
     type: 'button',
     title: 'Close without monitoring',
     onclick: () => showButton(box, c),
   }, 'Cancel');
+  const submit = async () => {
+    const threshold = parseAlertPrice(input.value);
+    if (Number.isNaN(threshold)) {
+      say('Enter a price or leave empty.', true);
+      return;
+    }
+    save.disabled = cancel.disabled = true;
+    say('Saving', false);
+    let failure = 'Could not save. Try again.';
+    try {
+      // A stored watch arrives through the storage listener, which redraws this box as monitored.
+      const answer = await chrome.runtime.sendMessage({ type: 'addWatch', watch: newWatch(c, threshold) });
+      if (watched.has(connectionKey(c))) return;
+      if (answer && answer.problem === 'limit') failure = `You already watch ${MAX_WATCHES} connections. Delete one first.`;
+    } catch (e) {
+      if (!extensionAlive()) {
+        showStale(box);
+        return;
+      }
+    }
+    say(failure, true);
+    save.disabled = cancel.disabled = false;
+  };
   const save = el('button', {
     type: 'button',
     className: 'dbpw-primary',
     title: 'Start monitoring this connection',
-    onclick: async (event) => {
-      if (!event.isTrusted) return;
-      const threshold = parseAlertPrice(input.value);
-      if (Number.isNaN(threshold)) {
-        note.textContent = 'Enter a price or leave empty.';
-        return;
-      }
-      save.disabled = cancel.disabled = true;
-      note.textContent = 'Saving';
-      try {
-        // A stored watch arrives through the storage listener, which redraws this box as monitored.
-        await chrome.runtime.sendMessage({ type: 'addWatch', watch: newWatch(c, threshold) });
-        if (watched.has(connectionKey(c))) return;
-      } catch (e) {
-        if (!extensionAlive()) {
-          showStale(box);
-          return;
-        }
-      }
-      note.textContent = 'Could not save. Try again.';
-      save.disabled = cancel.disabled = false;
+    onclick: (event) => {
+      if (event.isTrusted) submit();
     },
   }, 'Save');
-  box.replaceChildren(el('label', { className: 'dbpw-note', title: ALERT_HINT }, 'Alert under ', input, ' EUR'), save, cancel, note);
+  // Enter saves and Escape closes the form, only for real key presses.
+  input.addEventListener('keydown', (event) => {
+    if (!event.isTrusted) return;
+    if (event.key === 'Enter') submit();
+    if (event.key === 'Escape') showButton(box, c);
+  });
+  box.replaceChildren(note, el('label', { className: 'dbpw-note', title: ALERT_HINT }, 'Alert under ', input, ' €'), save, cancel);
   input.focus();
 }
 
