@@ -43,7 +43,8 @@ const writing = lane();
 const checking = lane();
 
 // Runs in a bahn.de tab, in the extension's own script environment, which the page cannot reach.
-// Repeats the search, finds the watched connection and reads its fares.
+// Repeats the search, finds the watched connection and reads its fares and its current arrival time.
+// The connection is recognized by departure time and trains. The arrival may have moved in a timetable update.
 async function checkInPage(request, target, timeout) {
   const post = async (path, body) => {
     const response = await fetch('/web/api/angebote/' + path, {
@@ -66,9 +67,7 @@ async function checkInPage(request, target, timeout) {
         .filter((leg) => leg.verkehrsmittel.typ === 'PUBLICTRANSPORT')
         .map((leg) => leg.verkehrsmittel.name)
         .join('+');
-      return legs[0].abfahrt.sollzeit === target.dep
-        && legs[legs.length - 1].ankunft.sollzeit === target.arr
-        && trains === target.trains;
+      return legs[0].abfahrt.sollzeit === target.dep && trains === target.trains;
     });
     if (!match) return { outcome: 'not_found' };
 
@@ -94,8 +93,10 @@ async function checkInPage(request, target, timeout) {
         .map((o) => o.preis.betrag);
       return prices.length ? Math.min(...prices) : null;
     };
+    const legs = match.verbindungsAbschnitte;
     return {
       outcome: 'ok',
+      arr: legs[legs.length - 1].ankunft.sollzeit,
       ssp: cheapest(/^Super Sparpreis/),
       sp: cheapest(/^Sparpreis/),
       flex: cheapest(/^Flexpreis/),
@@ -109,7 +110,7 @@ async function runInTab(tabId, watch) {
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
     func: checkInPage,
-    args: [watch.request, { dep: watch.dep, arr: watch.arr, trains: watch.trains.join('+') }, CALL_TIMEOUT_MS],
+    args: [watch.request, { dep: watch.dep, trains: watch.trains.join('+') }, CALL_TIMEOUT_MS],
   });
   return injection.result;
 }
@@ -195,12 +196,15 @@ function notifyPrice(watch, previous, reading) {
   countUnread();
 }
 
-// Reduces whatever a check returned to a known outcome with plausible fares.
+const isTime = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(value);
+
+// Reduces whatever a check returned to a known outcome with plausible fares and arrival time.
 function acceptResult(result) {
   const fare = (value) => (Number.isFinite(value) && value > 0 && value < 10000 ? value : null);
   const known = result && ['ok', 'not_found', 'refused'].includes(result.outcome);
   return {
     outcome: known ? result.outcome : 'error',
+    arr: known && isTime(result.arr) ? result.arr : null,
     ssp: known ? fare(result.ssp) : null,
     sp: known ? fare(result.sp) : null,
     flex: known ? fare(result.flex) : null,
@@ -211,10 +215,9 @@ function acceptResult(result) {
 // Builds the watch to store from what a bahn.de page sent. Returns null if anything is not as expected.
 function acceptWatch(sent) {
   const text = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max;
-  const time = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(value);
   if (!sent || typeof sent !== 'object') return null;
   const { from, to, dep, arr, trains, klasse, request, url, threshold } = sent;
-  const expected = text(from, 100) && text(to, 100) && time(dep) && time(arr)
+  const expected = text(from, 100) && text(to, 100) && isTime(dep) && isTime(arr)
     && Array.isArray(trains) && trains.length > 0 && trains.length <= 10 && trains.every((t) => text(t, 40))
     && ['KLASSE_1', 'KLASSE_2'].includes(klasse)
     && request && typeof request === 'object' && !Array.isArray(request)
@@ -262,6 +265,13 @@ async function storeResult(id, result) {
     // and again only after it has been above it in between. Other changes are shown in the popup only.
     if (under && !watch.alerted) notifyPrice(watch, previous, reading);
     watch.alerted = under;
+    // A timetable update moved the arrival. The watch follows it and keeps the first arrival for the note on its card.
+    if (result.arr && result.arr !== watch.arr) {
+      if (!watch.arrChangedFrom) watch.arrChangedFrom = watch.arr;
+      watch.arr = result.arr;
+      if (watch.arr === watch.arrChangedFrom) delete watch.arrChangedFrom;
+      watch.key = connectionKey(watch);
+    }
   } else if (result.outcome === 'not_found' && watch.lastOutcome !== 'not_found') {
     notify(`missing:${watch.id}:${now}`, watchTitle(watch), 'This connection was not found in the search. The timetable may have changed.');
   } else if (result.outcome === 'refused') {

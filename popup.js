@@ -498,11 +498,14 @@ function buildCard(watch, expanded, draggable) {
   const handle = draggable
     ? el('span', { className: 'handle grip', draggable: true, title: 'Drag to reorder' }, icon('grip'))
     : el('span', { className: 'handle' });
-  const notice = NOTICES[watch.lastOutcome];
+  const notices = [
+    NOTICES[watch.lastOutcome],
+    watch.arrChangedFrom && `Arrival changed from ${watch.arrChangedFrom.slice(11, 16)} to ${watch.arr.slice(11, 16)} in a timetable update.`,
+  ].filter(Boolean);
   const card = el('section', { className: expanded ? 'watch' : 'watch collapsed' },
     el('div', { className: 'head' }, handle, heading, // The question in the heading is short, so the connection name keeps its room.
     editing ? focusKey(deleteWatch(watch, 'Delete?'), 'delete-head') : ''),
-    el('div', { className: 'body' }, notice ? el('p', { className: 'status' }, notice) : '', ...(expanded ? buildDetails(watch) : [])));
+    el('div', { className: 'body' }, ...notices.map((text) => el('p', { className: 'status' }, text)), ...(expanded ? buildDetails(watch) : [])));
   card.dataset.id = watch.id;
   if (draggable) enableDrag(card, handle);
   return card;
