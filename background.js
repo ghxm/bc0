@@ -166,9 +166,12 @@ async function runCheck(watch) {
   return runInOwnTab(await openOwnTab(), watch);
 }
 
-// Sends a notification and counts it as unread, which the toolbar badge shows.
-async function notify(id, title, message) {
+function notify(id, title, message) {
   chrome.notifications.create(id, { type: 'basic', iconUrl: 'icons/arrow-128.png', title, message });
+}
+
+// Counts an alert price notification as unread, which the toolbar badge shows. Other notifications are not counted.
+async function countUnread() {
   const unread = Number((await load()).unread) + 1;
   await save({ unread });
   showUnread(unread);
@@ -179,15 +182,17 @@ function watchTitle(watch) {
   return `${watch.from} → ${watch.to}, ${day} ${watch.dep.slice(11, 16)}`;
 }
 
-function notifyPrice(watch, previous, reading, under) {
+// Tells that the cheapest saver fare went under the alert price, with both fares and their move since the previous check.
+function notifyPrice(watch, previous, reading) {
   const lines = SAVER_FARES.map(({ key, name }) => (
     previous && previous[key] !== reading[key]
       ? `${name}: ${price(previous[key])} → ${price(reading[key])}`
       : `${name}: ${price(reading[key])}`
   ));
   lines.push(`Lowest seen: ${price(Math.min(...watch.readings.map(cheapestSaver).filter((value) => value != null)))}`);
-  if (under) lines.push(`Under your alert price of ${price(watch.threshold)}.`);
+  lines.push(`Under your alert price of ${price(watch.threshold)}.`);
   notify(`price:${watch.id}:${reading.t}`, watchTitle(watch), lines.join('\n'));
+  countUnread();
 }
 
 // Reduces whatever a check returned to a known outcome with plausible fares.
@@ -251,11 +256,11 @@ async function storeResult(id, result) {
     const previous = watch.readings.at(-1);
     const reading = { t: now, ssp: result.ssp, sp: result.sp, flex: result.flex };
     watch.readings.push(reading);
-    const changed = Boolean(previous) && (previous.ssp !== reading.ssp || previous.sp !== reading.sp);
     const cheapest = cheapestSaver(reading);
     const under = watch.threshold != null && cheapest != null && cheapest < watch.threshold;
-    // An alert for being under the alert price is sent once, until the price has been above it again.
-    if (changed || (under && !watch.alerted)) notifyPrice(watch, previous, reading, under);
+    // Price notifications come only for the alert price: once when the cheapest saver fare goes under it,
+    // and again only after it has been above it in between. Other changes are shown in the popup only.
+    if (under && !watch.alerted) notifyPrice(watch, previous, reading);
     watch.alerted = under;
   } else if (result.outcome === 'not_found' && watch.lastOutcome !== 'not_found') {
     notify(`missing:${watch.id}:${now}`, watchTitle(watch), 'This connection was not found in the search. The timetable may have changed.');

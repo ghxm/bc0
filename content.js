@@ -83,7 +83,7 @@ function showForm(box, c) {
     showStale(box);
     return;
   }
-  const input = el('input', { type: 'text', inputMode: 'decimal', placeholder: 'optional' });
+  const input = el('input', { type: 'text', inputMode: 'decimal', placeholder: 'no alert' });
   // Starts with the price shown for this connection, so any drop below it alerts.
   if (c.price != null) input.value = c.price.toFixed(2).replace('.', ',');
   // The message sits first in the row, so it grows to the left and Save and Cancel keep their place.
@@ -143,7 +143,7 @@ function showButton(box, c) {
   if (!watch) {
     box.replaceChildren(el('button', {
       type: 'button',
-      title: 'Record the saver fares of this connection regularly and get notified when they change',
+      title: 'Record the saver fares of this connection regularly and get notified when they go under your alert price',
       onclick: (event) => {
         if (event.isTrusted) showForm(box, c);
       },

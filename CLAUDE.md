@@ -1,6 +1,6 @@
 # DB price watch
 
-Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that watches prices of selected Deutsche Bahn connections and notifies on changes.
+Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that watches prices of selected Deutsche Bahn connections and notifies when a price goes under the user's alert price.
 
 ## Read first
 
@@ -13,7 +13,7 @@ Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that wa
 - Requests from non-browser clients (curl, servers) are blocked by DB's bot filter. Do not try to disguise clients.
 - Checks run in rounds, one watch at a time. The interval is set in the popup (1 to 24 hours, default 3 to 4 hours, minimum 1 hour by the user's decision). On a refusal it retries once after 15 seconds, then pauses for 24 hours. A successful check ends the pause. Scheduled checks need five minutes of uninterrupted wake time and a network connection, because macOS wakes a sleeping Mac briefly every 15 minutes and checks in those wakes were refused (2026-11-15).
 - Recorded fares are Super Sparpreis and Sparpreis. The Flexpreis is recorded as a baseline for comparison only.
-- Alerts are Chrome desktop notifications. A Pushover push is a possible version 2.
+- Alerts are Chrome desktop notifications. A price notification comes only when the cheapest saver fare goes under the watch's alert price, and again only after it was above it in between (user's decision, 2026-11-16). Rises and other changes are shown in the popup only. A watch without an alert price sends no price notifications. "Not found" and "paused" notifications are sent regardless, but do not count toward the toolbar badge (user's decision, 2026-11-18). A Pushover push is a possible version 2.
 
 ## Files
 
@@ -22,7 +22,7 @@ Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that wa
 - `content.js` adds the Monitor buttons and sends new watches to the background. Its buttons ignore scripted clicks.
 - `background.js` checks every watch it is sent before storing it, schedules and runs checks, validates their results, stores readings and notifies.
 - `popup.*` shows the list and plot.
-- `icons/` holds the toolbar icon as an SVG source and PNG files in 16, 32, 48 and 128 px. Unread notifications are counted (`unread` in storage) and shown as a number in Chrome's red badge until the popup is opened (`showUnread` in `shared.js`). A notification click opens the list at its watch (`popup.html#watch=<id>`). To render the PNG files, take a 512 px screenshot of the SVG with headless Chrome on a transparent background and scale it down with `sips -z`. The icons use no DB logo or lettering.
+- `icons/` holds the toolbar icon as an SVG source and PNG files in 16, 32, 48 and 128 px. Unread alert price notifications are counted (`unread` in storage, `countUnread` in `background.js`) and shown as a number in Chrome's red badge until the popup is opened (`showUnread` in `shared.js`). A notification click opens the list at its watch (`popup.html#watch=<id>`). To render the PNG files, take a 512 px screenshot of the SVG with headless Chrome on a transparent background and scale it down with `sips -z`. The icons use no DB logo or lettering.
 - Checks run inside a bahn.de tab through `chrome.scripting.executeScript`, in the extension's isolated world. Calls from the service worker itself are refused by DB (tested 2026-11-13).
 - After code changes the extension must be reloaded. Development aid: in a bahn.de tab (Claude in Chrome, the profile listed as Browser 2), run `document.dispatchEvent(new Event('dbpw-dev-reload'))`, then reload that tab. Check syntax of all files first. Tell the user before reloading, since an open popup closes and open bahn.de tabs need a refresh. Fallback is the reload arrow at `chrome://extensions`.
 

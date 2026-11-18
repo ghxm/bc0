@@ -15,7 +15,7 @@ const STORED = {
   unread: 0,
 };
 
-const ALERT_HINT = 'You are notified when the cheapest saver fare is under this price. Leave empty for no alert.';
+const ALERT_HINT = 'You are notified when the cheapest saver fare goes under this price. Leave empty for no price notifications.';
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const price = (value) => (value == null ? 'n/a' : euro.format(value));

@@ -314,7 +314,7 @@ function deleteButton(question, title, ids, resting = icon('bin')) {
   return button;
 }
 
-const deleteWatch = (watch) => deleteButton('Delete with history?', 'Delete this watch and its price history', [watch.id]);
+const deleteWatch = (watch, question) => deleteButton(question, 'Delete this watch and its price history', [watch.id]);
 
 // Runs a redraw that was held back while the alert price field had the focus.
 function redrawIfWaiting() {
@@ -329,7 +329,7 @@ function buildControls(watch) {
   const input = focusKey(el('input', {
     type: 'text',
     inputMode: 'decimal',
-    placeholder: 'none',
+    placeholder: 'no alert',
     value: watch.threshold == null ? '' : watch.threshold.toFixed(2).replace('.', ','),
     onkeydown: (event) => {
       if (event.key === 'Enter') saveAlert();
@@ -374,7 +374,7 @@ function buildControls(watch) {
         redrawIfWaiting();
       },
     }, '↻'), 'check'),
-    focusKey(deleteWatch(watch), 'delete'));
+    focusKey(deleteWatch(watch, 'Delete with history?'), 'delete'));
   return [row, note];
 }
 
@@ -456,13 +456,9 @@ function enableDrag(card, handle) {
 // A card shows its heading with the current cheapest saver fare. Clicking the heading shows or hides the details.
 function buildCard(watch, expanded, draggable) {
   const dep = new Date(watch.dep);
-  const day = dep.toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    // The year is shown only when it is not the current one.
-    ...(dep.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
-  });
+  // Such as "Fri 4 Dec", with the year added only when it is not the current one: "Sun 3 Jan 2027".
+  const year = dep.getFullYear() !== new Date().getFullYear() ? ` ${dep.getFullYear()}` : '';
+  const day = dep.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + year;
   const sub = `${day}, ${watch.dep.slice(11, 16)} to ${watch.arr.slice(11, 16)} · ${watch.trains.join(', ')} · ${watch.klasse === 'KLASSE_1' ? '1st' : '2nd'} class`;
   const now = currentPrice(watch);
   const [missing, missingTitle] = missingPrice(watch);
@@ -504,7 +500,8 @@ function buildCard(watch, expanded, draggable) {
     : el('span', { className: 'handle' });
   const notice = NOTICES[watch.lastOutcome];
   const card = el('section', { className: expanded ? 'watch' : 'watch collapsed' },
-    el('div', { className: 'head' }, handle, heading, editing ? focusKey(deleteWatch(watch), 'delete-head') : ''),
+    el('div', { className: 'head' }, handle, heading, // The question in the heading is short, so the connection name keeps its room.
+    editing ? focusKey(deleteWatch(watch, 'Delete?'), 'delete-head') : ''),
     el('div', { className: 'body' }, notice ? el('p', { className: 'status' }, notice) : '', ...(expanded ? buildDetails(watch) : [])));
   card.dataset.id = watch.id;
   if (draggable) enableDrag(card, handle);
