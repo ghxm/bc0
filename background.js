@@ -7,11 +7,11 @@ const BAHN_HOME = 'https://www.bahn.de/';
 // doubles the pause, up to a day. A successful check starts over at an hour.
 const FIRST_PAUSE_MS = 60 * 60 * 1000;
 const LONGEST_PAUSE_MS = 24 * 60 * 60 * 1000;
-const REFUSAL_RETRY_MS = 15000;
+const REFUSAL_RETRY_MS = 60000;
 const REFRESH_PAUSE_MS = 4000;
 const CALL_TIMEOUT_MS = 20000;
 // After its tab reports loaded, a page gets this long to finish starting up before a check.
-const SETTLE_MS = 3000;
+const SETTLE_MS = 15000;
 // Scheduled checks start only once the computer has been awake this long. A sleeping Mac wakes
 // for up to three minutes at a time, and checks during those wakes get refused.
 const WARM_UP_MS = 5 * 60 * 1000;
@@ -109,13 +109,45 @@ async function checkInPage(request, target, timeout) {
   }
 }
 
-async function runInTab(tabId, watch) {
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: checkInPage,
-    args: [watch.request, { dep: watch.dep, trains: watch.trains.join('+') }, CALL_TIMEOUT_MS],
+// The check log keeps the last checks with how they were made, to find out when and why bahn.de refuses.
+const MAX_LOG = 200;
+
+async function logCheck(watch, tab, result) {
+  const { ownTabOpenedAt, awakeSince } = await chrome.storage.session.get({ ownTabOpenedAt: 0, awakeSince: 0 });
+  const now = Date.now();
+  const { outcome, detail } = acceptResult(result);
+  const entry = {
+    t: now,
+    watch: watchTitle(watch),
+    // 'own' is the extension's background tab, 'open' a bahn.de tab that was open anyway.
+    tab,
+    pageAgeS: tab === 'own' && ownTabOpenedAt ? Math.round((now - ownTabOpenedAt) / 1000) : null,
+    awakeMin: awakeSince ? Math.round((now - awakeSince) / 60000) : null,
+    outcome,
+    detail,
+  };
+  await writing(async () => {
+    const { log } = await chrome.storage.local.get({ log: [] });
+    await chrome.storage.local.set({ log: [...log, entry].slice(-MAX_LOG) });
   });
-  return injection.result;
+}
+
+// Runs one check in a bahn.de tab and logs it. A tab that is gone or cannot run scripts is logged as an error.
+async function runInTab(tabId, watch, tab) {
+  let result;
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: checkInPage,
+      args: [watch.request, { dep: watch.dep, trains: watch.trains.join('+') }, CALL_TIMEOUT_MS],
+    });
+    result = injection.result;
+  } catch (e) {
+    await logCheck(watch, tab, { outcome: 'error', detail: e.message });
+    throw e;
+  }
+  await logCheck(watch, tab, result);
+  return result;
 }
 
 async function openOwnTab() {
@@ -126,8 +158,8 @@ async function openOwnTab() {
     // Chrome is running without a window.
     tab = (await chrome.windows.create({ url: BAHN_HOME, focused: false })).tabs[0];
   }
-  await chrome.storage.session.set({ ownTabId: tab.id });
-  // Waits up to 25 seconds for the page to load.
+  await chrome.storage.session.set({ ownTabId: tab.id, ownTabOpenedAt: Date.now() });
+  // Waits up to 25 seconds for the page to load, then gives it time to settle, so bahn.de trusts it before the first check.
   for (let i = 0; i < 50 && (await chrome.tabs.get(tab.id)).status !== 'complete'; i++) await sleep(500);
   await sleep(SETTLE_MS);
   return tab.id;
@@ -142,10 +174,10 @@ async function closeOwnTab() {
 
 // Runs the check in our own tab. After a refusal it waits and tries once more.
 async function runInOwnTab(tabId, watch) {
-  const result = await runInTab(tabId, watch);
+  const result = await runInTab(tabId, watch, 'own');
   if (!result || result.outcome !== 'refused') return result;
   await sleep(REFUSAL_RETRY_MS);
-  return runInTab(tabId, watch);
+  return runInTab(tabId, watch, 'own');
 }
 
 // Runs the check in a bahn.de tab: our own if a round has one open, else one that is open anyway,
@@ -161,7 +193,7 @@ async function runCheck(watch) {
   }
   for (const tab of await chrome.tabs.query({ url: BAHN_HOME + '*', status: 'complete', discarded: false })) {
     try {
-      const result = await runInTab(tab.id, watch);
+      const result = await runInTab(tab.id, watch, 'open');
       if (result && result.outcome !== 'refused') return result;
     } catch (e) {
       // Tab is gone or cannot run scripts. Try the next one.

@@ -23,8 +23,8 @@ const ICONS = {
   bell: 'M8 1.5a4 4 0 0 0-4 4v2.6L2.6 11v1h10.8v-1L12 8.1V5.5a4 4 0 0 0-4-4zM6.5 13a1.5 1.5 0 0 0 3 0z',
 };
 
-const [list, schedule, refreshAll, exportButton, editButton, toggleAll, sortSelect, intervalSelect] =
-  ['watches', 'schedule', 'refresh-all', 'export', 'edit', 'toggle-all', 'sort', 'interval'].map((id) => document.getElementById(id));
+const [list, schedule, refreshAll, exportButton, exportLogButton, editButton, toggleAll, sortSelect, intervalSelect] =
+  ['watches', 'schedule', 'refresh-all', 'export', 'export-log', 'edit', 'toggle-all', 'sort', 'interval'].map((id) => document.getElementById(id));
 
 const when = (t) =>
   new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -580,11 +580,23 @@ function localTime(t) {
 }
 
 // The price history as CSV text: one row per check of a watch, missing fares as empty cells.
-function buildCsv(watches) {
+// Rows as CSV text: comma separated, quoted where needed, empty cells for missing values.
+function csvText(rows) {
   const cell = (value) => {
     const text = value == null ? '' : String(value);
     return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
+  return rows.map((row) => row.map(cell).join(',') + '\r\n').join('');
+}
+
+// Hands CSV text to the browser as a download named after today's date.
+function download(name, rows) {
+  const file = URL.createObjectURL(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }));
+  el('a', { href: file, download: `${name}-${localTime(Date.now()).slice(0, 10)}.csv` }).click();
+  URL.revokeObjectURL(file);
+}
+
+function buildCsv(watches) {
   const rows = [['watch_id', 'from', 'to', 'departure', 'arrival', 'trains', 'class', 'alert_price', 'checked_at',
     'super_sparpreis', 'sparpreis', 'flexpreis']];
   for (const watch of watches) {
@@ -593,7 +605,13 @@ function buildCsv(watches) {
         watch.threshold, localTime(reading.t), reading.ssp, reading.sp, reading.flex]);
     }
   }
-  return rows.map((row) => row.map(cell).join(',') + '\r\n').join('');
+  return rows;
+}
+
+// The check log: one row per attempt, with the tab used, how long its page was open and how long the Mac was awake.
+function buildLog(log) {
+  return [['checked_at', 'connection', 'tab', 'page_age_s', 'awake_min', 'outcome', 'detail'],
+    ...log.map((entry) => [localTime(entry.t), entry.watch, entry.tab, entry.pageAgeS, entry.awakeMin, entry.outcome, entry.detail])];
 }
 
 async function render() {
@@ -614,6 +632,7 @@ async function render() {
   for (const control of [editButton, toggleAll]) control.hidden = !watches.length;
   refreshAll.hidden = !watches.some((watch) => !isPast(watch));
   exportButton.hidden = !editing || !watches.length;
+  exportLogButton.hidden = !editing;
   refreshAll.disabled = Boolean(state.refresh);
   editButton.classList.toggle('active', editing);
   editButton.ariaPressed = editing;
@@ -667,9 +686,11 @@ refreshAll.onclick = () => {
 };
 exportButton.onclick = async () => {
   const { watches } = await chrome.storage.local.get(STORED);
-  const file = URL.createObjectURL(new Blob([buildCsv(watches)], { type: 'text/csv;charset=utf-8' }));
-  el('a', { href: file, download: `db-price-watch-${localTime(Date.now()).slice(0, 10)}.csv` }).click();
-  URL.revokeObjectURL(file);
+  download('db-price-watch', buildCsv(watches));
+};
+exportLogButton.onclick = async () => {
+  const { log } = await chrome.storage.local.get({ log: [] });
+  download('db-price-watch-log', buildLog(log));
 };
 editButton.onclick = () => {
   editing = !editing;
