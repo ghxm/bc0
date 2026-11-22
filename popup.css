@@ -285,6 +285,34 @@ input {
   font-weight: 600;
 }
 
+/* A note with its dismiss button at the right end. */
+.note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.note-row span {
+  flex: 1;
+}
+
+.dismiss,
+.dismiss:hover {
+  flex: none;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #52514e;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.dismiss:hover {
+  color: #0b0b0b;
+}
+
 .dragging {
   opacity: 0.5;
 }

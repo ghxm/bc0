@@ -3,7 +3,10 @@
 importScripts('shared.js');
 
 const BAHN_HOME = 'https://www.bahn.de/';
-const REFUSAL_PAUSE_MS = 24 * 60 * 60 * 1000;
+// After refusals checks pause, first for an hour. Each further refusal before a successful check
+// doubles the pause, up to a day. A successful check starts over at an hour.
+const FIRST_PAUSE_MS = 60 * 60 * 1000;
+const LONGEST_PAUSE_MS = 24 * 60 * 60 * 1000;
 const REFUSAL_RETRY_MS = 15000;
 const REFRESH_PAUSE_MS = 4000;
 const CALL_TIMEOUT_MS = 20000;
@@ -196,6 +199,14 @@ function notifyPrice(watch, previous, reading) {
   countUnread();
 }
 
+// Notes kept per watch for its card, the oldest dropped first.
+const MAX_NOTES = 5;
+
+// Adds a note to the card of a watch, which stays until it is dismissed in the popup.
+function addNote(watch, t, text) {
+  watch.notes = [...(watch.notes || []), { id: crypto.randomUUID(), t, text }].slice(-MAX_NOTES);
+}
+
 const isTime = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(value);
 
 // Reduces whatever a check returned to a known outcome with plausible fares and arrival time.
@@ -254,8 +265,8 @@ async function storeResult(id, result) {
   const patch = { watches: state.watches };
 
   if (result.outcome === 'ok') {
-    // bahn.de answers, so a pause from an earlier refusal ends.
-    if (state.pausedUntil > now) Object.assign(patch, { pausedUntil: 0, pauseReason: '' });
+    // bahn.de answers, so a pause from an earlier refusal ends and the next one starts short again.
+    if (state.pausedUntil > now || state.pauseLength) Object.assign(patch, { pausedUntil: 0, pauseReason: '', pauseLength: 0 });
     const previous = watch.readings.at(-1);
     const reading = { t: now, ssp: result.ssp, sp: result.sp, flex: result.flex };
     watch.readings.push(reading);
@@ -265,17 +276,17 @@ async function storeResult(id, result) {
     // and again only after it has been above it in between. Other changes are shown in the popup only.
     if (under && !watch.alerted) notifyPrice(watch, previous, reading);
     watch.alerted = under;
-    // A timetable update moved the arrival. The watch follows it and keeps the first arrival for the note on its card.
+    // A timetable update moved the arrival. The watch follows it, and its card gets a note.
     if (result.arr && result.arr !== watch.arr) {
-      if (!watch.arrChangedFrom) watch.arrChangedFrom = watch.arr;
+      addNote(watch, now, `Arrival changed from ${watch.arr.slice(11, 16)} to ${result.arr.slice(11, 16)} in a timetable update.`);
       watch.arr = result.arr;
-      if (watch.arr === watch.arrChangedFrom) delete watch.arrChangedFrom;
       watch.key = connectionKey(watch);
     }
   } else if (result.outcome === 'not_found' && watch.lastOutcome !== 'not_found') {
     notify(`missing:${watch.id}:${now}`, watchTitle(watch), 'This connection was not found in the search. The timetable may have changed.');
   } else if (result.outcome === 'refused') {
-    Object.assign(patch, { pausedUntil: now + REFUSAL_PAUSE_MS, pauseReason: result.detail, queue: [] });
+    const pauseLength = state.pauseLength ? Math.min(state.pauseLength * 2, LONGEST_PAUSE_MS) : FIRST_PAUSE_MS;
+    Object.assign(patch, { pausedUntil: now + pauseLength, pauseLength, pauseReason: result.detail, queue: [] });
     const until = new Date(patch.pausedUntil).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
     notify(`refused:${now}`, 'DB price watch paused', `bahn.de refused a price check. Checks are paused until ${until}.`);
   }
@@ -365,6 +376,11 @@ const jobs = {
   reorder: (message) => updateWatches((watches) => {
     const rank = (watch) => (message.ids.includes(watch.id) ? message.ids.indexOf(watch.id) : message.ids.length);
     return [...watches].sort((a, b) => rank(a) - rank(b));
+  }),
+  dismissNote: (message) => updateWatches((watches) => {
+    const watch = watches.find((w) => w.id === message.id);
+    if (watch) watch.notes = (watch.notes || []).filter((note) => note.id !== message.noteId);
+    return watches;
   }),
   setThreshold: (message) => updateWatches((watches) => {
     const watch = watches.find((w) => w.id === message.id);

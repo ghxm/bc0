@@ -10,7 +10,7 @@ const SAVER_FARES = FARES.filter((fare) => !fare.reference);
 
 // Everything kept in local storage, with the value each entry starts with.
 const STORED = {
-  watches: [], queue: [], nextCycleAt: 0, pausedUntil: 0, pauseReason: '', intervalMinutes: 210, refresh: null,
+  watches: [], queue: [], nextCycleAt: 0, pausedUntil: 0, pauseReason: '', pauseLength: 0, intervalMinutes: 210, refresh: null,
   // Notifications sent since the popup was last opened.
   unread: 0,
 };

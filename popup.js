@@ -453,6 +453,20 @@ function enableDrag(card, handle) {
   });
 }
 
+// A note on a card, such as a moved arrival, with its date and a button that dismisses it.
+function buildNote(watch, note) {
+  const day = new Date(note.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return el('p', { className: 'status note-row' },
+    el('span', {}, `${day}: ${note.text}`),
+    el('button', {
+      type: 'button',
+      className: 'dismiss',
+      title: 'Dismiss this note',
+      ariaLabel: 'Dismiss this note',
+      onclick: () => send('dismissNote', { id: watch.id, noteId: note.id }),
+    }, '×'));
+}
+
 // A card shows its heading with the current cheapest saver fare. Clicking the heading shows or hides the details.
 function buildCard(watch, expanded, draggable) {
   const dep = new Date(watch.dep);
@@ -498,14 +512,14 @@ function buildCard(watch, expanded, draggable) {
   const handle = draggable
     ? el('span', { className: 'handle grip', draggable: true, title: 'Drag to reorder' }, icon('grip'))
     : el('span', { className: 'handle' });
-  const notices = [
-    NOTICES[watch.lastOutcome],
-    watch.arrChangedFrom && `Arrival changed from ${watch.arrChangedFrom.slice(11, 16)} to ${watch.arr.slice(11, 16)} in a timetable update.`,
-  ].filter(Boolean);
+  const notice = NOTICES[watch.lastOutcome];
   const card = el('section', { className: expanded ? 'watch' : 'watch collapsed' },
-    el('div', { className: 'head' }, handle, heading, // The question in the heading is short, so the connection name keeps its room.
-    editing ? focusKey(deleteWatch(watch, 'Delete?'), 'delete-head') : ''),
-    el('div', { className: 'body' }, ...notices.map((text) => el('p', { className: 'status' }, text)), ...(expanded ? buildDetails(watch) : [])));
+    // The question in the heading is short, so the connection name keeps its room.
+    el('div', { className: 'head' }, handle, heading, editing ? focusKey(deleteWatch(watch, 'Delete?'), 'delete-head') : ''),
+    el('div', { className: 'body' },
+      notice ? el('p', { className: 'status' }, notice) : '',
+      ...(watch.notes || []).map((note) => buildNote(watch, note)),
+      ...(expanded ? buildDetails(watch) : [])));
   card.dataset.id = watch.id;
   if (draggable) enableDrag(card, handle);
   return card;
