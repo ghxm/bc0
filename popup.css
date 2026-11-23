@@ -259,6 +259,19 @@ input {
   font-size: 12px;
 }
 
+/* A Flexpreis in the price slot: gray and not bold, with a small tag, so it does not read as a saver fare. */
+.now.flex {
+  color: #52514e;
+}
+
+.fare-tag {
+  margin-right: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .sub,
 .empty {
   margin: 2px 0 0;

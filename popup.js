@@ -476,11 +476,15 @@ function buildCard(watch, expanded, draggable) {
   const sub = `${day}, ${watch.dep.slice(11, 16)} to ${watch.arr.slice(11, 16)} · ${watch.trains.join(', ')} · ${watch.klasse === 'KLASSE_1' ? '1st' : '2nd'} class`;
   const now = currentPrice(watch);
   const [missing, missingTitle] = missingPrice(watch);
+  // Without a saver fare the slot shows the Flexpreis of the last check, marked as such.
+  // A connection that was not found shows that instead, since its last Flexpreis is out of date.
+  const flexNow = now == null && watch.lastOutcome !== 'not_found' ? watch.readings.at(-1)?.flex ?? null : null;
   const under = watch.threshold != null && now != null && now < watch.threshold;
   const alertNote = `Under your alert price of ${price(watch.threshold)}.`;
   const trend = buildTrend(watch);
   // What a screen reader says for the heading: route, price, trend, alert and the connection.
-  const spoken = [`${watch.from} to ${watch.to}`, now == null ? missing : price(now), trend && trend.title, under && alertNote, sub]
+  const priceSpoken = now != null ? price(now) : flexNow != null ? `No saver fare, Flexpreis ${price(flexNow)}` : missing;
+  const spoken = [`${watch.from} to ${watch.to}`, priceSpoken, trend && trend.title, under && alertNote, sub]
     .filter(Boolean)
     .map((part) => part.replace(/\.$/, ''))
     .join('. ');
@@ -504,9 +508,12 @@ function buildCard(watch, expanded, draggable) {
   el('span', { className: 'quote' },
     under ? el('span', { className: 'bell', title: alertNote }, icon('bell')) : '',
     trend,
-    now == null
-      ? el('span', { className: 'now missing', title: missingTitle }, missing)
-      : el('strong', { className: 'now', title: 'Cheapest saver fare at the last check' }, price(now))),
+    now != null
+      ? el('strong', { className: 'now', title: 'Cheapest saver fare at the last check' }, price(now))
+      : flexNow != null
+        ? el('span', { className: 'now flex', title: 'No saver fare at the last check. Flexpreis shown.' },
+          el('span', { className: 'fare-tag' }, 'Flex'), price(flexNow))
+        : el('span', { className: 'now missing', title: missingTitle }, missing)),
   el('span', { className: 'sub' }, sub)), 'heading');
 
   const handle = draggable
