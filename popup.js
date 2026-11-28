@@ -426,6 +426,8 @@ function enableDrag(card, handle) {
   handle.addEventListener('dragstart', (event) => {
     draggedId = id;
     event.dataTransfer.effectAllowed = 'move';
+    // Firefox starts a drag only when it carries data.
+    event.dataTransfer.setData('text/plain', id);
     event.dataTransfer.setDragImage(card, 12, 12);
     card.classList.add('dragging');
   });
@@ -600,7 +602,7 @@ function csvText(rows) {
 function download(name, rows) {
   const file = URL.createObjectURL(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }));
   el('a', { href: file, download: `${name}-${localTime(Date.now()).slice(0, 10)}.csv` }).click();
-  URL.revokeObjectURL(file);
+  setTimeout(() => URL.revokeObjectURL(file), 10000);
 }
 
 function buildCsv(watches) {
@@ -691,14 +693,17 @@ refreshAll.onclick = () => {
   refreshAll.disabled = true;
   send('checkAll');
 };
-exportButton.onclick = async () => {
-  const { watches } = await chrome.storage.local.get(STORED);
-  download('db-price-watch', buildCsv(watches));
+const exports = {
+  csv: async () => download('db-price-watch', buildCsv((await chrome.storage.local.get(STORED)).watches)),
+  log: async () => download('db-price-watch-log', buildLog((await chrome.storage.local.get({ log: [] })).log)),
 };
-exportLogButton.onclick = async () => {
-  const { log } = await chrome.storage.local.get({ log: [] });
-  download('db-price-watch-log', buildLog(log));
-};
+// A download from the toolbar popup can fail in Firefox, so there the list opens in a tab, which saves the file.
+async function exportFile(kind) {
+  if (await chrome.tabs.getCurrent()) exports[kind]();
+  else chrome.tabs.create({ url: chrome.runtime.getURL(`popup.html#export=${kind}`) });
+}
+exportButton.onclick = () => exportFile('csv');
+exportLogButton.onclick = () => exportFile('log');
 editButton.onclick = () => {
   editing = !editing;
   render();
@@ -724,3 +729,9 @@ chrome.storage.local.set({ unread: 0 });
 // A watch named in the address, from a notification click, starts expanded.
 if (target) storeExpandedIds([...expandedIds(), target]);
 render();
+// A list opened for an export saves the file once. The address is cleared, so a reload does not save it again.
+const exportKind = new URLSearchParams(location.hash.slice(1)).get('export');
+if (Object.hasOwn(exports, exportKind)) {
+  history.replaceState(null, '', location.pathname + location.search);
+  exports[exportKind]();
+}

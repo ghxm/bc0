@@ -1,6 +1,7 @@
 // Background part: stores watches, checks prices on a schedule and notifies on changes.
 
-importScripts('shared.js');
+// Chrome runs this file as a service worker and loads shared.js here. Firefox loads both files as listed in the manifest.
+if (typeof importScripts === 'function') importScripts('shared.js');
 
 const BAHN_HOME = 'https://www.bahn.de/';
 // After refusals checks pause, first for an hour. Each further refusal before a successful check
@@ -25,7 +26,14 @@ const REQUEST_FIELDS = [
   'deutschlandTicketVorhanden', 'zwischenhalte', 'minUmstiegszeit', 'maxUmstiege',
 ];
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// The background stops when idle for 30 s, also during a timer. Long waits make a storage call every 20 s to keep it running.
+const KEEP_ALIVE_MS = 20000;
+async function sleep(ms) {
+  for (let left = ms; left > 0; left -= KEEP_ALIVE_MS) {
+    await new Promise((resolve) => setTimeout(resolve, Math.min(left, KEEP_ALIVE_MS)));
+    await chrome.storage.session.get('ownTabId');
+  }
+}
 const load = () => chrome.storage.local.get(STORED);
 const save = (patch) => chrome.storage.local.set(patch);
 // The next round starts one interval from now, shifted by up to a seventh either way.

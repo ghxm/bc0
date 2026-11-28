@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DB price watch",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Watches prices of selected Deutsche Bahn connections.",
   "icons": { "16": "icons/arrow-16.png", "32": "icons/arrow-32.png", "48": "icons/arrow-48.png", "128": "icons/arrow-128.png" },
   "action": {
@@ -10,7 +10,14 @@
   },
   "permissions": ["storage", "alarms", "scripting", "notifications"],
   "host_permissions": ["https://www.bahn.de/*"],
-  "background": { "service_worker": "background.js" },
+  "background": { "service_worker": "background.js", "scripts": ["shared.js", "background.js"] },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "db-price-watch@extension",
+      "strict_min_version": "158.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
   "content_scripts": [
     {
       "matches": ["https://www.bahn.de/*"],
