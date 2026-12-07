@@ -698,8 +698,9 @@ const exports = {
   log: async () => download('db-price-watch-log', buildLog((await chrome.storage.local.get({ log: [] })).log)),
 };
 // A download from the toolbar popup can fail in Firefox, so there the list opens in a tab, which saves the file.
+const isFirefox = chrome.runtime.getURL('').startsWith('moz-extension:');
 async function exportFile(kind) {
-  if (await chrome.tabs.getCurrent()) exports[kind]();
+  if (!isFirefox || (await chrome.tabs.getCurrent())) exports[kind]();
   else chrome.tabs.create({ url: chrome.runtime.getURL(`popup.html#export=${kind}`) });
 }
 exportButton.onclick = () => exportFile('csv');
