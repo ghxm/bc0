@@ -1,4 +1,4 @@
-// Adds a "Watch price" button to each connection in bahn.de search results and creates watches.
+// Adds a "Monitor price" button to each connection in bahn.de search results and creates watches.
 
 const connections = new Map(); // connection key -> connection of a recorded search, with that search's request
 let watched = new Map(); // connection key -> stored watch
@@ -94,7 +94,7 @@ function showForm(box, c) {
   };
   const cancel = el('button', {
     type: 'button',
-    title: 'Close without watching',
+    title: 'Close without monitoring',
     onclick: () => showButton(box, c),
   }, 'Cancel');
   const submit = async () => {
@@ -107,7 +107,7 @@ function showForm(box, c) {
     say('Saving', false);
     let failure = 'Could not save. Try again.';
     try {
-      // A stored watch arrives through the storage listener, which redraws this box as watched.
+      // A stored watch arrives through the storage listener, which redraws this box as monitored.
       const answer = await chrome.runtime.sendMessage({ type: 'addWatch', watch: newWatch(c, threshold) });
       if (watched.has(connectionKey(c))) return;
       if (answer && answer.problem === 'limit') failure = `You already watch ${MAX_WATCHES} connections. Delete one first.`;
@@ -123,7 +123,7 @@ function showForm(box, c) {
   const save = el('button', {
     type: 'button',
     className: 'dbpw-primary',
-    title: 'Start watching this connection',
+    title: 'Start monitoring this connection',
     onclick: (event) => {
       if (event.isTrusted) submit();
     },
@@ -153,11 +153,11 @@ function showButton(box, c) {
   const last = watch.readings.at(-1);
   const fares = last ? SAVER_FARES.map((fare) => `${fare.name} ${price(last[fare.key])}`).join(' · ') : 'reading prices';
   box.replaceChildren(
-    el('span', { className: 'dbpw-note' }, `Watching · ${fares}`),
+    el('span', { className: 'dbpw-note' }, `Price is monitored · ${fares}`),
     el('button', {
       type: 'button',
       className: 'dbpw-link',
-      title: 'Open the list of watched connections',
+      title: 'Open the list of monitored connections',
       onclick: (event) => {
         if (!event.isTrusted) return;
         if (extensionAlive()) chrome.runtime.sendMessage({ type: 'openList' });

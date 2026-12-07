@@ -1,6 +1,6 @@
-# DB price watch
+# bc0: DB price watch
 
-Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that watches prices of selected Deutsche Bahn connections and notifies when a price goes under the user's alert price.
+Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript, no build step, one code base) that watches prices of selected Deutsche Bahn connections and notifies when a price goes under the user's alert price.
 
 ## Read first
 
@@ -21,10 +21,11 @@ Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that wa
 
 - `shared.js` holds what all parts use: fare list, storage defaults, price formatting, small helpers. It is loaded before `content.js`, by `popup.html`, and by `background.js` through `importScripts`.
 - `capture.js` runs in the page (main world, document start), reads the page's own search request and answer, and hands a reduced form to `content.js` once.
-- `content.js` adds the "Monitor price" buttons and sends new watches to the background. Its buttons ignore scripted clicks.
+- `content.js` adds the "Monitor price" buttons and sends new watches to the background. Its buttons ignore scripted clicks. Texts on bahn.de use "monitor" wording ("Monitor price", "Price is monitored", user's decision 2026-12-07). The popup calls a monitored connection a "watch".
 - `background.js` checks every watch it is sent before storing it, schedules and runs checks, validates their results, stores readings and notifies.
 - `popup.*` shows the list and plot.
 - `icons/` holds the toolbar icon as an SVG source and PNG files in 16, 32, 48 and 128 px. Unread alert price notifications are counted (`unread` in storage, `countUnread` in `background.js`) and shown as a number in Chrome's red badge until the popup is opened (`showUnread` in `shared.js`). A notification click opens the list at its watch (`popup.html#watch=<id>`). To render the PNG files, take a 512 px screenshot of the SVG with headless Chrome on a transparent background and scale it down with `sips -z`. The icons use no DB logo or lettering.
+- Firefox (158 or later) runs the same files. `manifest.json` lists both `service_worker` (Chrome) and `scripts` (Firefox) for the background, and `browser_specific_settings.gecko` holds the add-on id. In Chrome `background.js` loads `shared.js` through `importScripts`. The background stops when idle for 30 seconds, so `sleep` touches storage every 20 seconds during long waits. The CSV and log exports save straight from the popup in Chrome and through a tab in Firefox. The Firefox plan is in the side-session notes (`firefox-plan.md`).
 - Checks run inside a bahn.de tab through `chrome.scripting.executeScript`, in the extension's isolated world. Calls from the service worker itself are refused by DB (tested 2026-11-13).
 - After code changes the extension must be reloaded. Development aid: in a bahn.de tab (Claude in Chrome, the profile that has the extension; the Browser 1 or 2 labels change between sessions, so check that `XMLHttpRequest.prototype.open` is not native code there), run `document.dispatchEvent(new Event('dbpw-dev-reload'))`, then reload that tab. Check syntax of all files first. Tell the user before reloading, since an open popup closes and open bahn.de tabs need a refresh. Fallback is the reload arrow at `chrome://extensions`.
 
