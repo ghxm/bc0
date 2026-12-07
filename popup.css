@@ -8,9 +8,17 @@ body {
   font: 13px/1.4 "DB Neo Screen Sans", "DBScreenSans", "DB Screen Sans", "DB Sans", system-ui, sans-serif;
 }
 
+/* The full name shows when it fits next to the header buttons. Otherwise it wraps out of sight and only bc0 stays. */
 h1 {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  height: 1.4em;
+  overflow: hidden;
+  margin: 0 8px 0 0;
   font-size: 15px;
+  white-space: nowrap;
 }
 
 a {
@@ -33,6 +41,7 @@ header {
 
 .actions {
   display: flex;
+  flex: none;
   gap: 6px;
 }
 

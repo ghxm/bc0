@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "DB price watch",
+  "name": "bc0: DB price watch",
+  "short_name": "bc0",
   "version": "0.5.0",
-  "description": "Watches prices of selected Deutsche Bahn connections.",
+  "description": "Monitor prices of selected Deutsche Bahn connections.",
   "icons": { "16": "icons/arrow-16.png", "32": "icons/arrow-32.png", "48": "icons/arrow-48.png", "128": "icons/arrow-128.png" },
   "action": {
     "default_popup": "popup.html",

@@ -1,4 +1,4 @@
-// Adds a "Monitor price" button to each connection in bahn.de search results and creates watches.
+// Adds a "Watch price" button to each connection in bahn.de search results and creates watches.
 
 const connections = new Map(); // connection key -> connection of a recorded search, with that search's request
 let watched = new Map(); // connection key -> stored watch
@@ -68,7 +68,7 @@ function extensionAlive() {
 
 function showStale(box) {
   box.replaceChildren(
-    el('span', { className: 'dbpw-note' }, 'The price watch extension was updated. Reload this page to use it.'),
+    el('span', { className: 'dbpw-note' }, 'The bc0 extension was updated. Reload this page to use it.'),
     el('button', {
       type: 'button',
       title: 'Reload this page to reconnect it to the extension',
@@ -94,7 +94,7 @@ function showForm(box, c) {
   };
   const cancel = el('button', {
     type: 'button',
-    title: 'Close without monitoring',
+    title: 'Close without watching',
     onclick: () => showButton(box, c),
   }, 'Cancel');
   const submit = async () => {
@@ -107,7 +107,7 @@ function showForm(box, c) {
     say('Saving', false);
     let failure = 'Could not save. Try again.';
     try {
-      // A stored watch arrives through the storage listener, which redraws this box as monitored.
+      // A stored watch arrives through the storage listener, which redraws this box as watched.
       const answer = await chrome.runtime.sendMessage({ type: 'addWatch', watch: newWatch(c, threshold) });
       if (watched.has(connectionKey(c))) return;
       if (answer && answer.problem === 'limit') failure = `You already watch ${MAX_WATCHES} connections. Delete one first.`;
@@ -123,7 +123,7 @@ function showForm(box, c) {
   const save = el('button', {
     type: 'button',
     className: 'dbpw-primary',
-    title: 'Start monitoring this connection',
+    title: 'Start watching this connection',
     onclick: (event) => {
       if (event.isTrusted) submit();
     },
@@ -147,23 +147,23 @@ function showButton(box, c) {
       onclick: (event) => {
         if (event.isTrusted) showForm(box, c);
       },
-    }, 'Monitor price'));
+    }, 'Watch price'));
     return;
   }
   const last = watch.readings.at(-1);
   const fares = last ? SAVER_FARES.map((fare) => `${fare.name} ${price(last[fare.key])}`).join(' · ') : 'reading prices';
   box.replaceChildren(
-    el('span', { className: 'dbpw-note' }, `Price is monitored · ${fares}`),
+    el('span', { className: 'dbpw-note' }, `Watching · ${fares}`),
     el('button', {
       type: 'button',
       className: 'dbpw-link',
-      title: 'Open the list of monitored connections',
+      title: 'Open the list of watched connections',
       onclick: (event) => {
         if (!event.isTrusted) return;
         if (extensionAlive()) chrome.runtime.sendMessage({ type: 'openList' });
         else showStale(box);
       },
-    }, 'Open price watch'),
+    }, 'Open bc0'),
   );
 }
 

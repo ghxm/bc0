@@ -328,7 +328,7 @@ async function storeResult(id, result) {
     const pauseLength = state.pauseLength ? Math.min(state.pauseLength * 2, LONGEST_PAUSE_MS) : FIRST_PAUSE_MS;
     Object.assign(patch, { pausedUntil: now + pauseLength, pauseLength, pauseReason: result.detail, queue: [] });
     const until = new Date(patch.pausedUntil).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-    notify(`refused:${now}`, 'DB price watch paused', `bahn.de refused a price check. Checks are paused until ${until}.`);
+    notify(`refused:${now}`, 'bc0 paused', `bahn.de refused a price check. Checks are paused until ${until}.`);
   }
   watch.lastCheck = now;
   watch.lastOutcome = result.outcome;

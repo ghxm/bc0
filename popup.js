@@ -647,7 +647,7 @@ async function render() {
   editButton.ariaPressed = editing;
   editButton.title = editing ? 'Finish editing' : 'Edit the list: show the delete buttons and the CSV export';
   if (!watches.length) {
-    list.replaceChildren(el('p', { className: 'empty' }, 'No watches yet. Open a search on bahn.de and click "Monitor price" under a connection.'));
+    list.replaceChildren(el('p', { className: 'empty' }, 'No watches yet. Open a search on bahn.de and click "Watch price" under a connection.'));
     return;
   }
 
