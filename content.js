@@ -147,7 +147,7 @@ function showButton(box, c) {
       onclick: (event) => {
         if (event.isTrusted) showForm(box, c);
       },
-    }, 'Watch price'));
+    }, 'Monitor price'));
     return;
   }
   const last = watch.readings.at(-1);

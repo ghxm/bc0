@@ -21,7 +21,7 @@ Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that wa
 
 - `shared.js` holds what all parts use: fare list, storage defaults, price formatting, small helpers. It is loaded before `content.js`, by `popup.html`, and by `background.js` through `importScripts`.
 - `capture.js` runs in the page (main world, document start), reads the page's own search request and answer, and hands a reduced form to `content.js` once.
-- `content.js` adds the Watch buttons and sends new watches to the background. Its buttons ignore scripted clicks.
+- `content.js` adds the "Monitor price" buttons and sends new watches to the background. Its buttons ignore scripted clicks.
 - `background.js` checks every watch it is sent before storing it, schedules and runs checks, validates their results, stores readings and notifies.
 - `popup.*` shows the list and plot.
 - `icons/` holds the toolbar icon as an SVG source and PNG files in 16, 32, 48 and 128 px. Unread alert price notifications are counted (`unread` in storage, `countUnread` in `background.js`) and shown as a number in Chrome's red badge until the popup is opened (`showUnread` in `shared.js`). A notification click opens the list at its watch (`popup.html#watch=<id>`). To render the PNG files, take a 512 px screenshot of the SVG with headless Chrome on a transparent background and scale it down with `sips -z`. The icons use no DB logo or lettering.
@@ -40,6 +40,6 @@ Personal Chrome extension (Manifest V3, plain JavaScript, no build step) that wa
 ## Rules
 
 - The extension is loaded unpacked by the user. Do not change browser settings.
-- Local git repository without a remote. No commits or pushes without the user's go-ahead. `tasks/` and `.claude-tmp/` are not tracked.
+- Git repository with a private GitHub remote, `ghxm/bc0` (created 2026-12-07). No commits or pushes without the user's go-ahead. `tasks/` and `.claude-tmp/` are not tracked.
 - Temporary files go to `./.claude-tmp/`.
 - Stored price history is raw data. Never modify it for tests. Use a copy.
