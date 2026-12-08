@@ -31,9 +31,16 @@ Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript
 
 - `build.sh` packs the extension files into `dist/bc0-<version>.zip` for the stores (`dist/` is not tracked). `store/` holds the listing texts (`listing.md`), the privacy policy (`privacy.md`) and the store images (`store/images/`, made with `.claude-tmp/store-shot.html` from the popup test page with `?store`). Check the zip with `npx web-ext lint` on an unpacked copy: the only expected warning is Firefox ignoring `service_worker`.
 
+## Releases
+
+- `.github/workflows/check.yml` runs on every push to `main` and every pull request: syntax, `tests/background-test.js`, `build.sh` and Mozilla's lint.
+- `.github/workflows/release.yml` runs on a tag `v<version>` that matches `manifest.json`. It builds the zip, creates a GitHub release with it, signs it on AMO as unlisted and attaches the signed `.xpi`, and uploads it to the Chrome Web Store for review.
+- To release: raise `version` in `manifest.json`, commit, then `git tag v<version>` and `git push origin v<version>`, with the user's go-ahead.
+- Store secrets, set by the user in the repository settings (never by Claude): `AMO_API_KEY`, `AMO_API_SECRET` (AMO Developer Hub), `CHROME_EXTENSION_ID`, `CHROME_PUBLISHER_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN` (Google Cloud OAuth client and the Chrome Web Store dashboard). A store job skips itself while its secrets are missing. The first Chrome version must be uploaded by hand, since the Chrome API cannot create an item.
+
 ## Testing
 
-- `node .claude-tmp/background-test.js` runs the background part against a simulated browser. Run it after every change to `background.js` or `shared.js`.
+- `node tests/background-test.js` runs the background part against a simulated browser, in both a Chrome and a Firefox setup. GitHub Actions runs it on every push. Run it after every change to `background.js` or `shared.js`.
 - `.claude-tmp/popup-test.html` shows the popup with simulated data. Serve the project folder and open it. Its header markup mirrors `popup.html` and must be kept in step.
 - `.claude-tmp/content-test.html` loads `content.js` against one made-up result card, with no contact to bahn.de. Add `?answer=limit` to simulate the 50 watch limit. Real clicks and keys are needed, since the buttons ignore scripted ones.
 - `.claude-tmp/ui-review/` holds the independent UI review of 2026-11-15: `shots/` before, `after/` after the fixes, `after-shoot.sh NAME HEIGHT PRE POST` to take more.

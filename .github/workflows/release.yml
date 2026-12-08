@@ -1,0 +1,97 @@
+# Runs on a version tag such as v0.6.0, which must match the version in manifest.json.
+# Builds the zip, creates a GitHub release with it, then uploads it to both stores.
+# A store job skips itself until its secrets are set in the repository settings.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Tag matches manifest version
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $version"
+            exit 1
+          fi
+      - name: Background tests
+        run: node tests/background-test.js
+      - name: Build the store zip
+        run: ./build.sh
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/bc0-*.zip --title "$GITHUB_REF_NAME" --generate-notes
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zip
+          path: dist/
+
+  # Signs the zip on addons.mozilla.org as an unlisted add-on and attaches the signed file to the release.
+  # Secrets: AMO_API_KEY (JWT issuer) and AMO_API_SECRET (JWT secret), from the AMO Developer Hub.
+  firefox:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+      WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Skip without AMO secrets
+        if: env.WEB_EXT_API_KEY == '' || env.WEB_EXT_API_SECRET == ''
+        run: echo "AMO_API_KEY or AMO_API_SECRET is not set. Firefox signing skipped."
+      - uses: actions/setup-node@v7
+        if: env.WEB_EXT_API_KEY != '' && env.WEB_EXT_API_SECRET != ''
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        if: env.WEB_EXT_API_KEY != '' && env.WEB_EXT_API_SECRET != ''
+        with:
+          name: zip
+          path: dist
+      - name: Sign on AMO and attach to the release
+        if: env.WEB_EXT_API_KEY != '' && env.WEB_EXT_API_SECRET != ''
+        run: |
+          mkdir src
+          unzip -q dist/bc0-*.zip -d src
+          npx --yes web-ext@10 sign --source-dir src --channel unlisted --artifacts-dir signed --approval-timeout 900000
+          gh release upload "$GITHUB_REF_NAME" signed/*.xpi --repo "$GITHUB_REPOSITORY"
+
+  # Uploads the zip to the Chrome Web Store and submits it for review. The first version must be uploaded by hand.
+  # Secrets: CHROME_EXTENSION_ID, CHROME_PUBLISHER_ID, CHROME_CLIENT_ID, CHROME_CLIENT_SECRET, CHROME_REFRESH_TOKEN.
+  chrome:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+      PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+      CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+      REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+    steps:
+      - name: Skip without Chrome secrets
+        if: env.EXTENSION_ID == '' || env.PUBLISHER_ID == '' || env.CLIENT_ID == '' || env.CLIENT_SECRET == '' || env.REFRESH_TOKEN == ''
+        run: echo "A CHROME_ secret is not set. Chrome Web Store upload skipped."
+      - uses: actions/setup-node@v7
+        if: env.EXTENSION_ID != '' && env.PUBLISHER_ID != '' && env.CLIENT_ID != '' && env.CLIENT_SECRET != '' && env.REFRESH_TOKEN != ''
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        if: env.EXTENSION_ID != '' && env.PUBLISHER_ID != '' && env.CLIENT_ID != '' && env.CLIENT_SECRET != '' && env.REFRESH_TOKEN != ''
+        with:
+          name: zip
+          path: dist
+      - name: Upload and submit for review
+        if: env.EXTENSION_ID != '' && env.PUBLISHER_ID != '' && env.CLIENT_ID != '' && env.CLIENT_SECRET != '' && env.REFRESH_TOKEN != ''
+        run: npx --yes chrome-webstore-upload-cli@4 --source dist/bc0-*.zip

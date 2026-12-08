@@ -1,0 +1,30 @@
+# Checks every push to main and every pull request: syntax, background tests, the store zip and Mozilla's lint.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Syntax
+        run: for f in *.js tests/*.js; do node --check "$f"; done
+      - name: Background tests in Chrome and Firefox setups
+        run: node tests/background-test.js
+      - name: Build the store zip
+        run: ./build.sh
+      - name: Mozilla lint
+        run: |
+          mkdir lint
+          unzip -q dist/bc0-*.zip -d lint
+          npx --yes web-ext@10 lint --source-dir lint
