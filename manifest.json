@@ -3,7 +3,7 @@
   "name": "bc0: train price watch for bahn.de",
   "short_name": "bc0",
   "version": "0.5.0",
-  "description": "Watches saver fares of train connections you pick on bahn.de and alerts you under your price. Not affiliated with Deutsche Bahn.",
+  "description": "Monitors prices of train connections the user picks on bahn.de and notifies below an alert price. Not affiliated with Deutsche Bahn.",
   "icons": { "16": "icons/arrow-16.png", "32": "icons/arrow-32.png", "48": "icons/arrow-48.png", "128": "icons/arrow-128.png" },
   "action": {
     "default_popup": "popup.html",

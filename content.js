@@ -110,7 +110,7 @@ function showForm(box, c) {
       // A stored watch arrives through the storage listener, which redraws this box as monitored.
       const answer = await chrome.runtime.sendMessage({ type: 'addWatch', watch: newWatch(c, threshold) });
       if (watched.has(connectionKey(c))) return;
-      if (answer && answer.problem === 'limit') failure = `You already watch ${MAX_WATCHES} connections. Delete one first.`;
+      if (answer && answer.problem === 'limit') failure = `You already monitor ${MAX_WATCHES} connections. Delete one first.`;
     } catch (e) {
       if (!extensionAlive()) {
         showStale(box);

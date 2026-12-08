@@ -9,7 +9,7 @@ const NOTICES = {
 const COLUMNS = [
   ['Fare', ''],
   ['Now', 'Price at the last check'],
-  ['First', 'Price at the first reading of this watch'],
+  ['First', 'Price at the first check of this connection'],
   ['Low', 'Lowest price recorded'],
   ['High', 'Highest price recorded'],
 ];
@@ -314,7 +314,7 @@ function deleteButton(question, title, ids, resting = icon('bin')) {
   return button;
 }
 
-const deleteWatch = (watch, question) => deleteButton(question, 'Delete this watch and its price history', [watch.id]);
+const deleteWatch = (watch, question) => deleteButton(question, 'Stop monitoring this connection and delete its price history', [watch.id]);
 
 // Runs a redraw that was held back while the alert price field had the focus.
 function redrawIfWaiting() {
@@ -647,7 +647,7 @@ async function render() {
   editButton.ariaPressed = editing;
   editButton.title = editing ? 'Finish editing' : 'Edit the list: show the delete buttons and the CSV export';
   if (!watches.length) {
-    list.replaceChildren(el('p', { className: 'empty' }, 'No watches yet. Open a search on bahn.de and click "Watch price" under a connection.'));
+    list.replaceChildren(el('p', { className: 'empty' }, 'No connections monitored yet. Search on bahn.de and click "Monitor price" under a connection.'));
     return;
   }
 
@@ -676,7 +676,7 @@ async function render() {
   plots = [];
   list.replaceChildren(
     ...upcoming.map((watch) => buildCard(watch, expanded.has(watch.id), true)),
-    upcoming.length ? '' : el('p', { className: 'empty' }, 'No upcoming connections are being watched.'),
+    upcoming.length ? '' : el('p', { className: 'empty' }, 'No upcoming connections are monitored.'),
     past.length ? buildPastSection(past, pastOpen, expanded) : '',
   );
   for (const draw of plots) draw();

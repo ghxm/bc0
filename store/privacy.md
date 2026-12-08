@@ -1,29 +1,19 @@
-# Privacy policy: bc0, train price watch for bahn.de
+# Privacy policy for bc0, train price watch for bahn.de
 
 Last updated: 8 December 2026
 
-bc0 is a browser extension for Chrome and Firefox. It watches the prices of train connections you pick on bahn.de.
+## Data storage and flow
 
-## What bc0 stores
+The extension stores the connections the user monitors (stations, times, trains, class and the search details needed to repeat the search), the prices from each check, the user's alert prices, the settings and a log of the last 200 checks. All of this stays in the browser's extension storage and is deleted when the user removes the extension.
 
-- The connections you chose to monitor: stations, times, trains, class and the search details needed to repeat the search.
-- The prices recorded at each check, and your alert prices.
-- Your settings and a log of the last 200 price checks.
-
-All of this is stored only in your browser's extension storage, on your own computer. Removing the extension deletes it.
-
-## What bc0 sends, and to whom
-
-- bc0 has no server and sends no data to its developer or to any third party.
-- To check prices, bc0 repeats your bahn.de search in a bahn.de tab in your browser. These requests go to bahn.de, the same way a search of your own would, and are subject to Deutsche Bahn's own privacy policy.
-- bc0 does not use analytics, tracking, advertising or remote code.
+The extension has no server. The extension sends no data to the developer or anyone else and uses no analytics, tracking, ads or remote code. To check a price, the extension repeats the user's bahn.de search in a bahn.de tab. These requests go to bahn.de like a search the user makes, and Deutsche Bahn's privacy policy applies to them.
 
 ## Permissions
 
-bc0 can only access www.bahn.de. It uses its permissions to store your data in the browser, schedule price checks, run the checks in a bahn.de tab and show notifications.
+The extension can only access www.bahn.de. The extension needs its permissions to store data in the browser, schedule checks, run the checks in a bahn.de tab and show notifications.
 
 ## Contact
 
-Questions about this policy: open an issue in the project's repository or write to the developer through the store listing's contact link.
+For questions, open an issue at https://github.com/ghxm/bc0/issues.
 
-bc0 is an independent project and is not affiliated with Deutsche Bahn AG.
+bc0 is an independent project and not affiliated with Deutsche Bahn AG.
