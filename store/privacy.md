@@ -1,4 +1,4 @@
-# Privacy policy for bc0, train price watch for bahn.de
+# Privacy policy for bc0, train price monitor for bahn.de
 
 Last updated: 8 December 2026
 

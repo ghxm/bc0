@@ -21,6 +21,13 @@ h1 {
   white-space: nowrap;
 }
 
+/* The heading shortens with an ellipsis when the edit buttons leave little room. */
+h1 span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 a {
   color: #0b0b0b;
 }

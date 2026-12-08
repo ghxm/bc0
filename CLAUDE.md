@@ -1,4 +1,4 @@
-# bc0: train price watch for bahn.de
+# bc0: train price monitor for bahn.de
 
 Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript, no build step, one code base) that watches prices of selected Deutsche Bahn connections and notifies when a price goes under the user's alert price.
 
@@ -21,7 +21,7 @@ Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript
 
 - `shared.js` holds what all parts use: fare list, storage defaults, price formatting, small helpers. It is loaded before `content.js`, by `popup.html`, and by `background.js` through `importScripts`.
 - `capture.js` runs in the page (main world, document start), reads the page's own search request and answer, and hands a reduced form to `content.js` once.
-- `content.js` adds the "Monitor price" buttons and sends new watches to the background. Its buttons ignore scripted clicks. All interface and store texts use "monitor" wording ("Monitor price", "Price is monitored", "monitored connections", user's decision 2026-12-07 and 2026-12-08). Only the name keeps "price watch". In code a monitored connection is still a `watch`.
+- `content.js` adds the "Monitor price" buttons and sends new watches to the background. Its buttons ignore scripted clicks. All interface and store texts use "monitor" wording ("Monitor price", "Price is monitored", "monitored connections", user's decision 2026-12-07 and 2026-12-08). The name says "monitor" too (renamed 2026-12-08). In code a monitored connection is still a `watch`.
 - `background.js` checks every watch it is sent before storing it, schedules and runs checks, validates their results, stores readings and notifies.
 - `popup.*` shows the list and plot.
 - `icons/` holds the toolbar icon as an SVG source and PNG files in 16, 32, 48 and 128 px. Unread alert price notifications are counted (`unread` in storage, `countUnread` in `background.js`) and shown as a number in Chrome's red badge until the popup is opened (`showUnread` in `shared.js`). A notification click opens the list at its watch (`popup.html#watch=<id>`). To render the PNG files, take a 512 px screenshot of the SVG with headless Chrome on a transparent background and scale it down with `sips -z`. The icons use no DB logo or lettering.
@@ -49,7 +49,7 @@ Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript
 
 ## Rules
 
-- Name is "bc0: train price watch for bahn.de" (user's decision 2026-12-08, for the stores). No "DB" in the name, no DB logo, and texts say the extension is not affiliated with Deutsche Bahn.
+- Name is "bc0: train price monitor for bahn.de" (user's decision 2026-12-08, for the stores). No "DB" in the name, no DB logo, and texts say the extension is not affiliated with Deutsche Bahn.
 
 - The extension is loaded unpacked by the user. Do not change browser settings.
 - Git repository with a public GitHub remote, `ghxm/bc0` (created 2026-12-07, public since 2026-12-08, so the store privacy policy has a public link). No commits or pushes without the user's go-ahead. `tasks/` and `.claude-tmp/` are not tracked.
