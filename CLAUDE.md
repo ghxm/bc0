@@ -1,4 +1,4 @@
-# bc0: DB price watch
+# bc0: train price watch for bahn.de
 
 Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript, no build step, one code base) that watches prices of selected Deutsche Bahn connections and notifies when a price goes under the user's alert price.
 
@@ -29,6 +29,8 @@ Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript
 - Checks run inside a bahn.de tab through `chrome.scripting.executeScript`, in the extension's isolated world. Calls from the service worker itself are refused by DB (tested 2026-11-13).
 - After code changes the extension must be reloaded. Development aid: in a bahn.de tab (Claude in Chrome, the profile that has the extension; the Browser 1 or 2 labels change between sessions, so check that `XMLHttpRequest.prototype.open` is not native code there), run `document.dispatchEvent(new Event('dbpw-dev-reload'))`, then reload that tab. Check syntax of all files first. Tell the user before reloading, since an open popup closes and open bahn.de tabs need a refresh. Fallback is the reload arrow at `chrome://extensions`.
 
+- `build.sh` packs the extension files into `dist/bc0-<version>.zip` for the stores (`dist/` is not tracked). `store/` holds the listing texts (`listing.md`), the privacy policy (`privacy.md`) and the store images (`store/images/`, made with `.claude-tmp/store-shot.html` from the popup test page with `?store`). Check the zip with `npx web-ext lint` on an unpacked copy: the only expected warning is Firefox ignoring `service_worker`.
+
 ## Testing
 
 - `node .claude-tmp/background-test.js` runs the background part against a simulated browser. Run it after every change to `background.js` or `shared.js`.
@@ -39,6 +41,8 @@ Personal browser extension for Chrome and Firefox (Manifest V3, plain JavaScript
 - The real popup cannot be opened from outside. The user has to look at it.
 
 ## Rules
+
+- Name is "bc0: train price watch for bahn.de" (user's decision 2026-12-08, for the stores). No "DB" in the name, no DB logo, and texts say the extension is not affiliated with Deutsche Bahn.
 
 - The extension is loaded unpacked by the user. Do not change browser settings.
 - Git repository with a private GitHub remote, `ghxm/bc0` (created 2026-12-07). No commits or pushes without the user's go-ahead. `tasks/` and `.claude-tmp/` are not tracked.

@@ -1,3 +1,5 @@
 tasks/
 .claude-tmp/
 .DS_Store
+dist/
+.claude/
