@@ -24,7 +24,7 @@ The toolbar popup lists all monitored connections with the current price, the lo
 
 The extension runs its checks in the user's browser, in a bahn.de tab, and only while the browser is open. If bahn.de refuses a check, the extension waits between one hour and one day before trying again. If a connection disappears from the timetable, the extension notifies the user.
 
-The extension has no server. All data stays in the user's browser and the extension sends nothing to the developer or anyone else. The only requests the extension makes are bahn.de searches for the connections the user picked.
+All data stays in the user's browser and the extension sends nothing to the developer or anyone else. The only requests the extension makes are bahn.de searches for the connections the user picked.
 
 bc0 is an independent project and not affiliated with Deutsche Bahn AG.
 

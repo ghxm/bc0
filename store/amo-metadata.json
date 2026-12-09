@@ -1,0 +1,20 @@
+{
+  "categories": {
+    "firefox": [
+      "shopping"
+    ]
+  },
+  "summary": {
+    "en-US": "The extension checks the price of train connections the user picks on bahn.de every few hours and notifies the user when the price drops below the alert price. All data stays in the browser. Not affiliated with Deutsche Bahn."
+  },
+  "description": {
+    "en-US": "The extension checks the price of train connections the user picks on bahn.de and notifies the user when the price drops below an alert price the user sets.\n\nOn bahn.de, every search result gets a \"Monitor price\" button. The user clicks it, enters an alert price (the current price is already filled in) and saves. The extension then checks the Super Sparpreis and Sparpreis of all monitored connections every 1 to 24 hours. If the cheaper of the two drops below the alert price, the user gets a desktop notification.\n\nThe toolbar popup lists all monitored connections with the current price, the lowest and highest price so far and a price chart. The Flexpreis is shown for comparison. The user can export the price history as a CSV file.\n\nThe extension runs its checks in the user's browser, in a bahn.de tab, and only while the browser is open. If bahn.de refuses a check, the extension waits between one hour and one day before trying again. If a connection disappears from the timetable, the extension notifies the user.\n\nAll data stays in the user's browser and the extension sends nothing to the developer or anyone else. The only requests the extension makes are bahn.de searches for the connections the user picked.\n\nbc0 is an independent project and not affiliated with Deutsche Bahn AG."
+  },
+  "homepage": {
+    "en-US": "https://github.com/ghxm/bc0"
+  },
+  "version": {
+    "license": "MIT",
+    "approval_notes": "Plain JavaScript, no build step, no minified or generated code. The uploaded files are the same as the source at https://github.com/ghxm/bc0. The extension only works on www.bahn.de: it adds a 'Monitor price' button to search results and repeats the user's search in a bahn.de tab to read prices. To test, search any train connection on www.bahn.de, click 'Monitor price' under a result and open the toolbar popup. No account is needed."
+  }
+}

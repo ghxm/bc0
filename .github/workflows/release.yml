@@ -1,5 +1,5 @@
 # Runs on a version tag such as v0.6.0, which must match the version in manifest.json.
-# Builds the zip, creates a GitHub release with it, then uploads it to both stores.
+# Builds the zip, creates a GitHub release with it, then submits it to both stores.
 # A store job skips itself until its secrets are set in the repository settings.
 name: Release
 
@@ -38,7 +38,8 @@ jobs:
           name: zip
           path: dist/
 
-  # Signs the zip on addons.mozilla.org as an unlisted add-on and attaches the signed file to the release.
+  # Submits the zip to addons.mozilla.org as a listed version, with the store texts from store/amo-metadata.json.
+  # Mozilla reviews listed versions, so the job does not wait for approval and attaches no signed file.
   # Secrets: AMO_API_KEY (JWT issuer) and AMO_API_SECRET (JWT secret), from the AMO Developer Hub.
   firefox:
     needs: build
@@ -46,11 +47,12 @@ jobs:
     env:
       WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
       WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Skip without AMO secrets
         if: env.WEB_EXT_API_KEY == '' || env.WEB_EXT_API_SECRET == ''
-        run: echo "AMO_API_KEY or AMO_API_SECRET is not set. Firefox signing skipped."
+        run: echo "AMO_API_KEY or AMO_API_SECRET is not set. Firefox submission skipped."
+      - uses: actions/checkout@v7
+        if: env.WEB_EXT_API_KEY != '' && env.WEB_EXT_API_SECRET != ''
       - uses: actions/setup-node@v7
         if: env.WEB_EXT_API_KEY != '' && env.WEB_EXT_API_SECRET != ''
         with:
@@ -60,13 +62,12 @@ jobs:
         with:
           name: zip
           path: dist
-      - name: Sign on AMO and attach to the release
+      - name: Submit to AMO as listed
         if: env.WEB_EXT_API_KEY != '' && env.WEB_EXT_API_SECRET != ''
         run: |
           mkdir src
           unzip -q dist/bc0-*.zip -d src
-          npx --yes web-ext@10 sign --source-dir src --channel unlisted --artifacts-dir signed --approval-timeout 900000
-          gh release upload "$GITHUB_REF_NAME" signed/*.xpi --repo "$GITHUB_REPOSITORY"
+          npx --yes web-ext@10 sign --source-dir src --channel listed --amo-metadata store/amo-metadata.json --approval-timeout 0
 
   # Uploads the zip to the Chrome Web Store and submits it for review. The first version must be uploaded by hand.
   # Secrets: CHROME_EXTENSION_ID, CHROME_PUBLISHER_ID, CHROME_CLIENT_ID, CHROME_CLIENT_SECRET, CHROME_REFRESH_TOKEN.
