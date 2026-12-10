@@ -4,7 +4,7 @@ Texts for the Chrome Web Store and addons.mozilla.org (AMO) forms. Upload `dist/
 
 ## Name
 
-bc0: train price monitor for bahn.de
+bc0: Train Price Monitor for bahn.de
 
 ## Short description (Chrome, at most 132 characters, same as the manifest)
 

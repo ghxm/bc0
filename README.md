@@ -1,6 +1,6 @@
 <img src="icons/arrow-128.png" width="64" alt="">
 
-# bc0: train price monitor for bahn.de
+# bc0: Train Price Monitor for bahn.de
 
 Browser extension for Chrome and Firefox that monitors the price of train connections picked on bahn.de and notifies when the price drops below an alert price.
 
