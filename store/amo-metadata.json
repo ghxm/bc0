@@ -1,5 +1,8 @@
 {
   "slug": "bc0-train-price-monitor",
+  "name": {
+    "en-US": "bc0: Train Price Monitor for bahn.de"
+  },
   "categories": {
     "firefox": [
       "shopping"
