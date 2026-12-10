@@ -6,10 +6,8 @@ Browser extension for Chrome and Firefox that monitors the price of train connec
 
 ## Installation
 
-Store versions are not available yet. Download the files from the [latest release](https://github.com/ghxm/bc0/releases/latest):
-
-- Firefox (158 or later): open the `.xpi` file of the release in Firefox and confirm. The file is signed by Mozilla, so the add-on stays installed.
-- Chrome: download the `.zip` file and unzip it. Open `chrome://extensions`, turn on Developer mode, click "Load unpacked" and select the unzipped folder.
+- Chrome: install from the [Chrome Web Store](https://chromewebstore.google.com/detail/bllcggjfjfoknlbleepiiaahbdabalpm).
+- Firefox (158 or later): a store version is not available yet. Open the `.xpi` file of the [latest release](https://github.com/ghxm/bc0/releases/latest) in Firefox and confirm. The file is signed by Mozilla, so the add-on stays installed.
 
 On bahn.de, search for a connection and click "Monitor price" under a result.
 
