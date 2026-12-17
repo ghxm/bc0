@@ -4,10 +4,15 @@
 
 Browser extension for Chrome and Firefox that monitors the price of train connections picked on bahn.de and notifies when the price drops below an alert price.
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/bllcggjfjfoknlbleepiiaahbdabalpm?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/bllcggjfjfoknlbleepiiaahbdabalpm)
+[![Firefox Add-ons](https://img.shields.io/amo/v/bc0-train-price-monitor?label=Firefox%20Add-ons)](https://addons.mozilla.org/firefox/addon/bc0-train-price-monitor/)
+
 ## Installation
 
-- Chrome: install from the [Chrome Web Store](https://chromewebstore.google.com/detail/bllcggjfjfoknlbleepiiaahbdabalpm).
-- Firefox (158 or later): a store version is not available yet. Open the `.xpi` file of the [latest release](https://github.com/ghxm/bc0/releases/latest) in Firefox and confirm. The file is signed by Mozilla, so the add-on stays installed.
+- **Chrome:** [install from the Chrome Web Store](https://chromewebstore.google.com/detail/bllcggjfjfoknlbleepiiaahbdabalpm)
+- **Firefox** (158 or later): [install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/bc0-train-price-monitor/)
+
+The files of each version are also on the [releases page](https://github.com/ghxm/bc0/releases/latest).
 
 On bahn.de, search for a connection and click "Monitor price" under a result.
 
